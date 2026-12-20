@@ -369,6 +369,7 @@
 <script>
 (function () {
   var box = document.getElementById("boot-error");
+  var errors = [];
   function show(title, text, code) {
     document.getElementById("be-title").textContent = title;
     document.getElementById("be-text").textContent = text;
@@ -376,6 +377,12 @@
     if (code) { c.textContent = code; c.hidden = false; }
     box.classList.add("show");
   }
+  window.addEventListener("error", function (e) {
+    errors.push((e.message || "script error") + (e.filename ? "\n  at " + e.filename + ":" + e.lineno : ""));
+  });
+  window.addEventListener("unhandledrejection", function (e) {
+    errors.push("promise: " + (e.reason && (e.reason.stack || e.reason.message) || e.reason));
+  });
   window.__vsBootError = show;
   if (location.protocol === "file:") {
     show("Open it through a web server",
@@ -383,12 +390,22 @@
       "python3 -m http.server 8000\n# then open http://localhost:8000");
     return;
   }
-  setTimeout(function () {
-    if (!window.__vsReady) show("Voice Studio didn't finish loading",
-      "A script failed to load. Check your connection (it loads fonts and runtimes from CDNs), then reload. If it keeps happening, open the browser console to see the error.");
-  }, 6000);
+  function diagnose() {
+    var files = ["js/app.js", "js/engines.js", "js/inflect-frontend.js"];
+    Promise.all(files.map(function (f) {
+      return fetch(f, { cache: "no-store" }).then(function (r) {
+        return f + " -> " + r.status + " " + (r.headers.get("content-type") || "no content-type");
+      }).catch(function (e) { return f + " -> " + e.message; });
+    })).then(function (lines) {
+      show("Voice Studio didn't finish loading",
+        "A script did not start. The details below say why. Please include them if you report this.",
+        lines.join("\n") + (errors.length ? "\n\nErrors:\n" + errors.join("\n") : "") + "\n\n" + location.href + "\n" + navigator.userAgent);
+    });
+  }
+  window.__vsDiagnose = diagnose;
+  setTimeout(function () { if (!window.__vsReady) diagnose(); }, 5000);
 })();
 </script>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js" onerror="window.__vsDiagnose && window.__vsDiagnose()"></script>
 </body>
 </html>

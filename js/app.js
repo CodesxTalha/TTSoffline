@@ -510,7 +510,7 @@ function liveWave(canvas) {
 
 function levelMeter(audio) {
   try {
-    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
     const src = audioCtx.createMediaElementSource(audio);
     const an = audioCtx.createAnalyser();
@@ -552,7 +552,7 @@ function buildPlayer(url, peaks, duration) {
   audio.onplay = () => {
     if (activeAudio && activeAudio !== audio) activeAudio.pause();
     activeAudio = audio;
-    meter ||= levelMeter(audio);
+    meter = meter || levelMeter(audio);
     btn.innerHTML = ICONS.pause; btn.setAttribute("aria-label", "Pause");
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   };
@@ -574,7 +574,7 @@ function buildPlayer(url, peaks, duration) {
 
 /* ───────────────────────── history (IndexedDB) ───────────────────────── */
 let dbp;
-const db = () => (dbp ||= new Promise((res, rej) => {
+const db = () => (dbp = dbp || new Promise((res, rej) => {
   const r = indexedDB.open("voice_studio_history_db", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("history", { keyPath: "id" });
   r.onsuccess = () => res(r.result);
