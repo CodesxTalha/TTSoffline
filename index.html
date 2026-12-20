@@ -394,15 +394,20 @@
     return;
   }
   function diagnose() {
+    var importErr = "";
+    var tryImport = new Function("u", "return import(u)");
+    var imp = tryImport("./js/app.js").then(function () { importErr = ""; }, function (e) {
+      importErr = "import failed: " + (e && (e.name + ": " + e.message)) + (e && e.stack ? "\n" + String(e.stack).split("\n").slice(0, 3).join("\n") : "");
+    });
     var files = ["js/app.js", "js/engines.js", "js/inflect-frontend.js"];
-    Promise.all(files.map(function (f) {
+    imp.then(function () { return Promise.all(files.map(function (f) {
       return fetch(f, { cache: "no-store" }).then(function (r) {
         return f + " -> " + r.status + " " + (r.headers.get("content-type") || "no content-type");
       }).catch(function (e) { return f + " -> " + e.message; });
-    })).then(function (lines) {
+    })); }).then(function (lines) {
       show("Voice Studio didn't finish loading",
         "A script did not start. The details below say why. Please include them if you report this.",
-        lines.join("\n") + (errors.length ? "\n\nErrors:\n" + errors.join("\n") : "") + "\n\n" + location.href + "\n" + navigator.userAgent);
+        lines.join("\n") + (importErr ? "\n\n" + importErr : "") + (errors.length ? "\n\nErrors:\n" + errors.join("\n") : "") + "\n\n" + location.href + "\n" + navigator.userAgent);
     });
   }
   window.__vsDiagnose = diagnose;
