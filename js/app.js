@@ -126,7 +126,7 @@ function setMenu(name) {
   $("scrim").className = "scrim" + (settings || storageOpen ? " dim-mobile" : "");
   if (models) { openFamily = null; renderModelMenu(); }
   if (settings) renderSettings();
-  if (storageOpen) { renderStorage(); refreshStorage(); }
+  if (storageOpen) { renderStorage(); refreshStorage(); calcShell(); }
   if (voiceOpen) renderVoicePop();
 }
 $("storage-btn").onclick = () => setMenu(openMenu === "storage" ? null : "storage");
@@ -329,13 +329,27 @@ async function refreshStorage() {
   if (openMenu === "storage") renderStorage();
 }
 
+const stOpen = new Set();
+let shellBytes = 0;
+async function calcShell() {
+  try {
+    const c = await caches.open("vs-shell");
+    let n = 0;
+    for (const r of await c.keys()) { const res = await c.match(r); if (res) n += (await res.blob()).size; }
+    shellBytes = n;
+  } catch { shellBytes = 0; }
+  if (openMenu === "storage") renderStorage();
+}
+
 function renderStorage() {
   const sheet = $("storage-sheet");
+  const top = sheet.scrollTop;
   sheet.replaceChildren();
   if (!storage.known) { sheet.append(h("h3", {}, "Storage"), h("div", { class: "st-sub", style: "padding:6px 14px 12px" }, "This browser doesn't report storage.")); return; }
   const models = MODELS.filter((m) => state.installed.get(m.id));
   const modelBytes = models.reduce((n, m) => n + m.size, 0);
-  const other = Math.max(0, storage.usage - modelBytes - storage.clips);
+  const clips = [...state.history].filter((it) => it.audioBlob).sort((a, b) => b.timestamp - a.timestamp);
+  const other = Math.max(0, storage.usage - modelBytes - storage.clips - shellBytes);
   const pct = (n) => `${Math.min(100, (n / storage.quota) * 100)}%`;
   sheet.append(
     h("h3", {}, "Storage on this device"),
@@ -345,25 +359,39 @@ function renderStorage() {
     h("div", { class: "st-bar" },
       h("i", { style: `width:${pct(modelBytes)};background:var(--accent)` }),
       h("i", { style: `width:${pct(storage.clips)};background:var(--ok)` }),
-      h("i", { style: `width:${pct(other)};background:var(--surface-3)` })),
-    stRow("var(--accent)", "Voice models", modelBytes),
-    stRow("var(--ok)", "Saved clips", storage.clips),
-    stRow("var(--surface-3)", "App files & other", other));
-  if (storage.locked) sheet.append(h("div", { class: "st-note" }, `Not enough space left to generate. Remove a model or clear saved clips (at least ${fmtBytes(RESERVE)} must be free).`));
-  if (state.history.some((it) => it.audioBlob)) sheet.append(stBtn("Clear saved clips", async () => { await clearAll(); await refreshStorage(); }));
-  for (const m of models) sheet.append(stBtn(`Remove ${m.short} · ${fmtBytes(m.size)}`, async () => { await removeModel(m.id); await refreshStorage(); }));
-}
-function stRow(color, label, bytes) {
-  return h("div", { class: "st-row" }, h("span", { class: "dotc", style: `background:${color}` }), h("span", {}, label), h("span", { class: "v" }, fmtBytes(bytes)));
-}
-function stBtn(label, fn) {
-  const b = h("button", { class: "st-btn" }, label);
-  let armed = 0;
-  b.onclick = () => {
-    if (!armed) { armed = setTimeout(() => { armed = 0; b.classList.remove("sure"); b.textContent = label; }, 3000); b.classList.add("sure"); b.textContent = "Tap again to confirm"; return; }
-    clearTimeout(armed); fn();
+      h("i", { style: `width:${pct(shellBytes)};background:var(--warn)` }),
+      h("i", { style: `width:${pct(other)};background:var(--surface-3)` })));
+  if (storage.locked) sheet.append(h("div", { class: "st-note" }, `Not enough space left to generate. Delete something below (at least ${fmtBytes(RESERVE)} must be free).`));
+
+  const section = (key, color, label, bytes, count, bodyFn) => {
+    const open = stOpen.has(key);
+    const head = h("button", { class: "st-sec", "aria-expanded": open, onclick: () => { open ? stOpen.delete(key) : stOpen.add(key); renderStorage(); } },
+      h("span", { class: "dotc", style: `background:${color}` }), h("span", { class: "lbl" }, label),
+      h("span", { class: "v" }, count == null ? fmtBytes(bytes) : `${count} · ${fmtBytes(bytes)}`));
+    head.insertAdjacentHTML("beforeend", '<svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>');
+    sheet.append(head);
+    if (open) sheet.append(h("div", { class: "st-list" }, bodyFn()));
   };
-  return b;
+  const item = (title, sub, onDelete, label = "Delete") => {
+    const del = h("button", { class: "st-del", "aria-label": label }, "Delete");
+    del.onclick = () => confirmTap(del, "Sure?", async () => { await onDelete(); await refreshStorage(); });
+    return h("div", { class: "st-item" }, h("div", { class: "txt" }, h("div", { class: "t" }, title), h("div", { class: "s" }, sub)), del);
+  };
+
+  section("models", "var(--accent)", "Voice models", modelBytes, models.length || "none", () =>
+    models.length ? models.map((m) => item(m.title, `${fmtBytes(m.size)} · works offline`, () => removeModel(m.id))) : [h("div", { class: "st-empty" }, "No models downloaded.")]);
+  section("clips", "var(--ok)", "Generated clips", storage.clips, clips.length || "none", () =>
+    clips.length ? clips.map((it) => item(it.text.length > 44 ? `${it.text.slice(0, 44)}…` : it.text, `${it.modelName || ""} · ${fmtBytes(it.audioBlob.size)}`, () => removeItem(it.id))) : [h("div", { class: "st-empty" }, "No saved clips.")]);
+  section("page", "var(--warn)", "Offline page copy", shellBytes, null, () => [
+    h("div", { class: "st-empty" }, "The saved copy of this app that lets it open without internet. Deleting it won't remove your models or clips. It is saved again the next time you reload the page."),
+    item("Saved page and runtimes", fmtBytes(shellBytes), deleteShell)]);
+  sheet.scrollTop = top;
+}
+async function deleteShell() {
+  navigator.serviceWorker?.controller?.postMessage({ type: "pause" });
+  try { await caches.delete("vs-shell"); } catch { /* ignore */ }
+  shellBytes = 0;
+  toast("Saved page deleted. It will be saved again on your next reload.", 5000);
 }
 try { navigator.storage?.persist?.(); } catch { /* ignore */ }
 
@@ -873,14 +901,6 @@ async function synthesize(rawText) {
   }
 }
 
-async function clearAll() {
-  activeAudio?.pause();
-  for (const [, ui] of state.items) { ui.userEl.remove(); ui.aiEl.remove(); }
-  state.items.clear(); state.history = [];
-  await dbClear();
-  setHero();
-  toast("Conversation cleared.");
-}
 
 /* ───────────────────────── composer ───────────────────────── */
 const input = $("input");
@@ -895,10 +915,6 @@ input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); synthesize(); }
 });
 $("send").onclick = () => synthesize();
-$("clear-btn").onclick = (e) => {
-  if (!state.items.size) return toast("Nothing to clear yet.");
-  confirmTap(e.currentTarget, "Clear all?", clearAll);
-};
 
 /* ───────────────────────── boot ───────────────────────── */
 async function boot() {

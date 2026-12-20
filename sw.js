@@ -27,32 +27,37 @@ self.addEventListener("activate", (e) => {
 
 const timeout = (ms) => new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms));
 
+let paused = false; // set when the user deletes the saved page: nothing is saved again until the next reload
+
 self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || req.headers.has("range")) return;
   const same = url.origin === location.origin;
   if (!same && !CDN.includes(url.hostname)) return; // model downloads etc. go straight to the network
+  if (req.mode === "navigate") paused = false;
   e.respondWith((async () => {
     const cache = await caches.open(SHELL);
     const key = req.mode === "navigate" ? new Request("index.html") : req;
-    try {
-      const res = await Promise.race([fetch(req, same ? { cache: "no-cache" } : undefined), timeout(6000)]);
-      if (res && (res.ok || res.type === "opaque")) cache.put(key, res.clone());
+    // Always ask the network (and store the fresh copy); only if it is slow or down do we answer from the saved one.
+    const net = fetch(req, same ? { cache: "no-cache" } : undefined).then((res) => {
+      if (!paused && res && (res.ok || res.type === "opaque")) cache.put(key, res.clone());
       return res;
-    } catch (err) {
-      const hit = (await cache.match(key, { ignoreSearch: true })) || (req.mode === "navigate" && (await cache.match("index.html")));
-      if (hit) return hit;
-      throw err;
-    }
+    });
+    net.catch(() => {});
+    const hit = (await cache.match(key, { ignoreSearch: true })) || (req.mode === "navigate" && (await cache.match("index.html")));
+    if (!hit) return net;
+    try { return await Promise.race([net, timeout(3000)]); } catch { return hit; }
   })());
 });
 
 /* After a page has fully loaded online, drop saved copies of same-origin files it no longer uses. */
 self.addEventListener("message", (e) => {
+  if (e.data?.type === "pause") { paused = true; return; }
   if (e.data?.type !== "prune") return;
   const keep = new Set((e.data.urls || []).concat(CORE).map((u) => new URL(u, location.href).pathname));
   e.waitUntil((async () => {
     const cache = await caches.open(SHELL);
+    if (!paused) await Promise.all(CORE.map(async (u) => { if (!(await cache.match(u))) await cache.add(new Request(u, { cache: "reload" })).catch(() => {}); }));
     for (const r of await cache.keys()) {
       const u = new URL(r.url);
       if (u.origin !== location.origin) continue;

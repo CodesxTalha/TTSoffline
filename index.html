@@ -134,6 +134,21 @@
   .st-row .dotc { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
   .st-row .v { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 12px; }
   .st-note { margin: 8px 14px 4px; padding: 10px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.4; }
+  .st-sec { display: flex; align-items: center; gap: 10px; width: calc(100% - 16px); margin: 2px 8px; padding: 11px 12px; border-radius: 14px; font-size: 14px; text-align: left; }
+  .st-sec:hover { background: var(--hover); }
+  .st-sec .dotc { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .st-sec .lbl { font-weight: 500; }
+  .st-sec .v { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .st-sec .chev { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; }
+  .st-sec[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .st-list { margin: 0 8px 6px; padding: 4px; border-radius: 14px; background: var(--surface-2); }
+  .st-item { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; }
+  .st-item .txt { flex: 1; min-width: 0; }
+  .st-item .t { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-item .s { font-size: 12px; color: var(--muted); }
+  .st-del { padding: 6px 12px; border-radius: 10px; background: var(--bg); color: var(--danger); font-size: 12.5px; font-weight: 500; flex-shrink: 0; }
+  .st-del.confirm { background: var(--danger); color: var(--bg); }
+  .st-empty { padding: 8px 10px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
   .st-btn { margin: 4px 8px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13.5px; font-weight: 500; width: calc(100% - 16px); text-align: left; }
   .st-btn:hover { background: var(--surface-3); }
   .st-btn.sure { background: var(--danger); color: var(--bg); }
@@ -371,9 +386,6 @@
     <button class="icon-btn ring-btn" id="storage-btn" hidden title="Storage" aria-label="Storage" aria-haspopup="dialog" aria-expanded="false" aria-controls="storage-sheet">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="trk" cx="12" cy="12" r="8.5"/><circle class="arc" id="storage-arc" cx="12" cy="12" r="8.5" stroke-dasharray="53.41" stroke-dashoffset="53.41"/></svg>
     </button>
-    <button class="icon-btn" id="clear-btn" title="Clear conversation" aria-label="Clear conversation">
-      <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>
-    </button>
     <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-sheet">
       <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
     </button>
@@ -425,6 +437,7 @@
     <h2 id="be-title">Voice Studio can't start</h2>
     <p id="be-text"></p>
     <code id="be-code" hidden></code>
+    <div style="display:flex;gap:8px;margin-top:16px"><button class="btn" onclick="location.reload()">Reload</button><button class="btn tonal" onclick="document.getElementById('boot-error').classList.remove('show')">Dismiss</button></div>
   </div>
 </div>
 
@@ -470,7 +483,7 @@
       if (window.__vsReady) return;
       show("Voice Studio didn't finish loading",
         "A script did not start. The details below say why. Please include them if you report this.",
-        lines.join("\n") + (importErr ? "\n\n" + importErr : "") + (errors.length ? "\n\nErrors:\n" + errors.join("\n") : "") + "\n\n" + location.href + "\n" + navigator.userAgent);
+        lines.join("\n") + "\n\nt=" + Math.round(performance.now()) + "ms state=" + document.readyState + " sw=" + (navigator.serviceWorker && navigator.serviceWorker.controller ? "on" : "off") + (importErr ? "\n\n" + importErr : "") + (errors.length ? "\n\nErrors:\n" + errors.join("\n") : "") + "\n\n" + location.href + "\n" + navigator.userAgent);
     });
   }
   window.__vsDiagnose = diagnose;
