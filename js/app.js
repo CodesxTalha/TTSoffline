@@ -1,0 +1,666 @@
+import { MODELS, getModel, createEngine, fmtBytes } from "./engines.js";
+
+/* ───────────────────────── tiny helpers ───────────────────────── */
+const $ = (id) => document.getElementById(id);
+const store = {
+  get: (k, d) => { try { const v = localStorage.getItem("vs." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem("vs." + k, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === false || v == null) continue;
+    if (k === "class") el.className = v;
+    else if (k === "html") el.innerHTML = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+}
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.1v13.8a1 1 0 001.5.86l11-6.9a1 1 0 000-1.72l-11-6.9A1 1 0 008 5.1z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.8" height="14" rx="1.6"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.6"/></svg>',
+  download: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+  redo: '<svg class="icon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>',
+  trash: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>',
+  copy: '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
+};
+
+let toastTimer;
+function toast(msg, ms = 3200) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+/** Two-tap confirmation (no blocking browser dialogs). */
+function confirmTap(btn, label, action) {
+  if (btn.dataset.armed) { action(); return; }
+  const orig = btn.innerHTML, cls = btn.className;
+  btn.dataset.armed = "1";
+  btn.classList.add("confirm");
+  btn.textContent = label;
+  setTimeout(() => {
+    if (!btn.dataset.armed) return;
+    delete btn.dataset.armed;
+    btn.className = cls;
+    btn.innerHTML = orig;
+  }, 3000);
+}
+
+const fmtTime = (s) => (!isFinite(s) || s < 0 ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
+const fmtEta = (s) => (s == null ? "" : s < 60 ? `${Math.ceil(s)}s left` : `${Math.ceil(s / 60)} min left`);
+
+function logoEl(model, size = 32, dot = null) {
+  const el = h("span", { class: "logo", style: `--s:${size}px` });
+  if (model?.logo) el.append(h("img", { src: model.logo, alt: "", draggable: "false" }));
+  else {
+    const m = model?.monogram || { text: (model?.short || "?").slice(0, 2).toLowerCase(), from: "#64748b", to: "#334155" };
+    el.style.background = `linear-gradient(135deg, ${m.from}, ${m.to})`;
+    el.append(m.text);
+  }
+  if (dot) el.append(h("span", { class: "dot " + dot }));
+  return el;
+}
+
+/* ───────────────────────── state ───────────────────────── */
+const state = {
+  modelId: null,
+  engines: new Map(),
+  installed: new Map(),         // modelId -> bool
+  voices: [],
+  voice: null,
+  speed: store.get("speed", 1),
+  status: { kind: "none" },     // none | downloading | loading | ready | error
+  busy: false,                  // generating
+  abort: null,
+  loadToken: 0,
+  history: [],
+  items: new Map(),             // id -> {userEl, aiEl}
+};
+const engine = () => state.engines.get(state.modelId);
+const model = () => getModel(state.modelId);
+const extraValue = (m, ex) => store.get(`extra.${m.id}.${ex.id}`, ex.default);
+const isDownloading = () => state.status.kind === "downloading";
+
+const SAMPLES = [
+  ["Say hello", "Hello! It's wonderful to meet you. I'm a voice that lives entirely inside your browser."],
+  ["Tell a story", "Once upon a time, in a quiet village beside the sea, a little lighthouse learned how to sing."],
+  ["Read the news", "Good evening. Here are tonight's top stories, brought to you without a single byte leaving your device."],
+  ["Try numbers", "The meeting moved to 3:30 pm on March 14th, so we have about 45 minutes left."],
+];
+
+/* ───────────────────────── theme ───────────────────────── */
+function applyTheme() {
+  const pref = store.get("theme", "auto");
+  const dark = pref === "dark" || (pref === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#131314" : "#ffffff";
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+applyTheme();
+
+/* ───────────────────────── popovers ───────────────────────── */
+let openMenu = null;
+function setMenu(name) {
+  openMenu = name;
+  const models = name === "models", settings = name === "settings";
+  $("model-menu").classList.toggle("open", models);
+  $("settings-sheet").classList.toggle("open", settings);
+  $("model-btn").setAttribute("aria-expanded", models);
+  $("settings-btn").setAttribute("aria-expanded", settings);
+  $("scrim").hidden = !name;
+  $("scrim").className = "scrim" + (settings ? " dim-mobile" : "");
+  if (models) renderModelMenu();
+  if (settings) renderSettings();
+}
+$("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
+$("settings-btn").onclick = () => setMenu(openMenu === "settings" ? null : "settings");
+$("voice-chip").onclick = () => setMenu("settings");
+$("scrim").onclick = () => setMenu(null);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openMenu) setMenu(null); });
+
+/* ───────────────────────── model menu ───────────────────────── */
+function stateBadge(m) {
+  const active = m.id === state.modelId;
+  if (active && state.status.kind === "downloading") return h("span", { class: "state busy" }, `${Math.floor(state.status.pct || 0)}%`);
+  if (active && state.status.kind === "loading") return h("span", { class: "state busy" }, "Loading…");
+  if (state.installed.get(m.id)) return h("span", { class: "state ready" }, "✓ On device");
+  return h("span", { class: "state" }, fmtBytes(m.size));
+}
+
+function renderModelMenu() {
+  const menu = $("model-menu");
+  menu.innerHTML = "";
+  menu.append(h("h3", {}, "Choose a voice model · all run on your device"));
+  for (const m of MODELS) {
+    const active = m.id === state.modelId;
+    const dot = active ? (state.status.kind === "ready" ? "ready" : state.status.kind === "none" ? null : "busy") : null;
+    menu.append(h("button", { class: "model-row" + (active ? " active" : ""), role: "option", "aria-selected": active, onclick: () => { setMenu(null); selectModel(m.id); } },
+      logoEl(m, 38, dot),
+      h("span", { class: "info" },
+        h("span", { class: "t" }, m.title, h("span", { class: "chip-tag" }, m.tag)),
+        h("span", { class: "d" }, m.blurb),
+        h("span", { class: "m" }, `${m.params} params · ${fmtBytes(m.size)} · ${m.by}`)),
+      stateBadge(m)));
+  }
+}
+
+/* ───────────────────────── settings ───────────────────────── */
+function renderSettings() {
+  const sheet = $("settings-sheet");
+  const m = model();
+  sheet.innerHTML = "";
+
+  // Voice
+  const voices = state.voices;
+  const sec1 = h("div", { class: "sec" }, h("div", { class: "sec-title" }, h("span", {}, "Voice")));
+  const sel = h("select", { class: "select", "aria-label": "Voice", disabled: voices.length <= 1 });
+  if (!voices.length) sel.append(h("option", {}, state.status.kind === "ready" ? "No voices" : "Available after the model loads"));
+  const groups = new Map();
+  for (const v of voices) { if (!groups.has(v.group)) groups.set(v.group, []); groups.get(v.group).push(v); }
+  for (const [g, list] of groups) {
+    const parent = groups.size > 1 ? h("optgroup", { label: g }) : sel;
+    for (const v of list) parent.append(h("option", { value: v.id, selected: v.id === state.voice }, v.name));
+    if (parent !== sel) sel.append(parent);
+  }
+  sel.onchange = () => { state.voice = sel.value; store.set(`voice.${m.id}`, sel.value); updateChips(); };
+  sec1.append(sel);
+  sheet.append(sec1);
+
+  // Speed + model-specific controls
+  const sec2 = h("div", { class: "sec" });
+  const slider = (label, key, min, max, step, value, fmt, hint, onset) => {
+    const val = h("span", { class: "val" }, fmt(value));
+    const input = h("input", { type: "range", min, max, step, value, "aria-label": label });
+    input.oninput = () => { val.textContent = fmt(input.value); onset(+input.value); };
+    return h("div", { style: "margin-bottom:14px" }, h("div", { class: "sec-title" }, h("span", {}, label), val), input, hint && h("div", { class: "field-hint" }, hint));
+  };
+  if (!m.noSpeed) sec2.append(slider("Speed", "speed", 0.5, 2, 0.05, state.speed, (v) => `${(+v).toFixed(2)}×`, null, (v) => { state.speed = v; store.set("speed", v); updateChips(); }));
+  for (const ex of m.extras) {
+    const cur = extraValue(m, ex);
+    if (ex.type === "range") {
+      sec2.append(slider(ex.label, ex.id, ex.min, ex.max, ex.step, cur, ex.fmt || String, ex.hint, (v) => store.set(`extra.${m.id}.${ex.id}`, v)));
+    } else {
+      const s = h("select", { class: "select", "aria-label": ex.label });
+      for (const o of ex.options) s.append(h("option", { value: o.v, selected: o.v === cur }, o.l));
+      s.onchange = () => { store.set(`extra.${m.id}.${ex.id}`, s.value); updateChips(); };
+      sec2.append(h("div", { style: "margin-bottom:14px" }, h("div", { class: "sec-title" }, h("span", {}, ex.label)), s));
+    }
+  }
+  if (sec2.children.length) { sec2.lastElementChild.style.marginBottom = "4px"; sheet.append(sec2); }
+
+  // Appearance
+  const cur = store.get("theme", "auto");
+  const seg = h("div", { class: "seg", role: "group", "aria-label": "Theme" });
+  for (const [k, l] of [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]) {
+    seg.append(h("button", { "aria-pressed": cur === k, onclick: () => { store.set("theme", k); applyTheme(); renderSettings(); } }, l));
+  }
+  sheet.append(h("div", { class: "sec" }, h("div", { class: "sec-title" }, h("span", {}, "Appearance")), seg));
+
+  // Storage
+  const sec4 = h("div", { class: "sec" }, h("div", { class: "sec-title" }, h("span", {}, "Storage")));
+  const installed = state.installed.get(m.id);
+  sec4.append(h("div", { class: "about", style: "margin-bottom:10px" },
+    installed ? `${m.title} is saved on this device (${fmtBytes(m.size)}) and loads without re-downloading.` : `${m.title} is not downloaded yet (${fmtBytes(m.size)}).`));
+  if (installed && !state.busy && !isDownloading()) {
+    const del = h("button", { class: "row-btn danger" }, h("span", {}, `Remove ${m.short} from this device`));
+    del.onclick = () => confirmTap(del, "Tap again to remove", () => { setMenu(null); removeModel(m.id); });
+    sec4.append(del);
+  }
+  const usage = h("div", { class: "field-hint" });
+  sec4.append(usage);
+  navigator.storage?.estimate?.().then((e) => { if (e?.usage != null) usage.textContent = `Browser storage in use: ${fmtBytes(e.usage)}${e.quota ? ` of ${fmtBytes(e.quota)}` : ""}`; });
+  sheet.append(sec4);
+
+  // About
+  sheet.append(h("div", { class: "sec" }, h("div", { class: "about", html: "" }),
+    ));
+  const about = sheet.lastElementChild.firstElementChild;
+  about.append(`${m.title} by ${m.by} · ${m.license} · `, h("a", { href: m.link, target: "_blank", rel: "noopener noreferrer" }, "model page"),
+    h("br"), "Models download once from Hugging Face and are stored in your browser. Generated speech never leaves this device.");
+}
+
+/* ───────────────────────── top bar / composer chips ───────────────────────── */
+function updateChips() {
+  const m = model();
+  const pill = $("pill-logo");
+  const dot = state.status.kind === "ready" ? "ready" : state.status.kind === "none" ? null : "busy";
+  pill.replaceChildren(logoEl(m, 32, dot));
+  $("pill-name").textContent = m.short;
+  document.title = `${m.short} · Voice Studio`;
+
+  const v = state.voices.find((x) => x.id === state.voice);
+  const parts = [];
+  if (state.voices.length > 1 && v) parts.push(v.name);
+  if (!m.noSpeed && state.speed !== 1) parts.push(`${state.speed.toFixed(2)}×`);
+  const lang = m.extras.find((e) => e.id === "lang");
+  if (lang) parts.push(extraValue(m, lang).toUpperCase());
+  $("voice-chip-label").textContent = parts.length ? parts.join(" · ") : "Options";
+
+  $("hero-logo").replaceChildren(logoEl(m, 52));
+  $("send").disabled = !(state.status.kind === "ready" && !state.busy && $("input").value.trim());
+  $("input").placeholder = state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : `Download ${m.short} to start`;
+}
+
+function buildSuggestions() {
+  const box = $("suggest");
+  box.innerHTML = "";
+  for (const [k, text] of SAMPLES) {
+    box.append(h("button", { onclick: () => { const i = $("input"); i.value = text; autosize(); i.focus(); updateChips(); } },
+      h("span", { class: "k" }, k), text.length > 70 ? text.slice(0, 68) + "…" : text));
+  }
+}
+
+/* ───────────────────────── status card ───────────────────────── */
+function renderStatus() {
+  const card = $("status-card");
+  const s = state.status, m = model();
+  if (s.kind === "ready") { card.hidden = true; card.innerHTML = ""; return; }
+  card.hidden = false;
+  card.innerHTML = "";
+
+  if (s.kind === "none") {
+    card.append(h("div", { class: "status-top" }, logoEl(m, 40),
+      h("div", { class: "txt" }, h("div", { class: "h" }, `Download ${m.title}`),
+        h("div", { class: "s" }, `One-time ${fmtBytes(m.size)} download · saved in your browser so it works offline afterwards`)),
+      h("button", { class: "btn", onclick: startDownload }, "Download")));
+    if (m.heavy) card.append(h("div", { class: "s", style: "font-size:12.5px;color:var(--warn)" }, "Large model: needs roughly 1 GB of free memory. Best on a desktop or laptop."));
+  } else if (s.kind === "downloading") {
+    const ind = s.pct == null || !s.total;
+    const bar = h("div", { class: "bar" + (ind ? " ind" : "") }, h("div", { style: `width:${s.pct || 0}%` }));
+    card.append(
+      h("div", { class: "status-top" }, logoEl(m, 40),
+        h("div", { class: "txt" }, h("div", { class: "h" }, s.starting ? `Starting ${m.title}…` : `Downloading ${m.title}`), h("div", { class: "s pfile" }, s.label || "Connecting…")),
+        h("button", { class: "btn ghost", onclick: cancelDownload }, "Cancel")),
+      h("div", { class: "progress" }, bar,
+        h("div", { class: "pstats" },
+          h("span", {}, h("b", {}, `${Math.floor(s.pct || 0)}%`), `  ·  ${fmtBytes(s.loaded || 0)} of ${fmtBytes(s.total || m.size)}`),
+          h("span", {}, [s.speed > 1000 ? `${fmtBytes(s.speed)}/s` : "", fmtEta(s.eta)].filter(Boolean).join("  ·  ")))));
+  } else if (s.kind === "loading") {
+    card.append(h("div", { class: "status-top" }, h("span", { class: "spin" }),
+      h("div", { class: "txt" }, h("div", { class: "h" }, `Starting ${m.short}`), h("div", { class: "s" }, s.message || "Loading the engine…"))),
+      h("div", { class: "bar ind" }, h("div")));
+  } else if (s.kind === "error") {
+    card.append(h("div", { class: "status-top" }, logoEl(m, 40),
+      h("div", { class: "txt" }, h("div", { class: "h" }, "Something went wrong"), h("div", { class: "s" }, s.message)),
+      h("button", { class: "btn tonal", onclick: () => (state.installed.get(m.id) ? loadCurrent() : startDownload()) }, "Try again")));
+  }
+}
+
+/** Update the progress UI cheaply (no full re-render each tick). */
+function patchProgress(p) {
+  Object.assign(state.status, { pct: p.pct, loaded: p.loaded, total: p.total, speed: p.speed, eta: p.eta, label: p.label });
+  const card = $("status-card");
+  const fill = card.querySelector(".bar > div");
+  if (!fill || !card.querySelector(".pstats")) { renderStatus(); return; }
+  card.querySelector(".bar").classList.remove("ind");
+  fill.style.width = `${p.pct}%`;
+  const [a, b] = card.querySelectorAll(".pstats > span");
+  a.innerHTML = "";
+  a.append(h("b", {}, `${Math.floor(p.pct)}%`), `  ·  ${fmtBytes(p.loaded)} of ${fmtBytes(p.total)}`);
+  b.textContent = [p.speed > 1000 ? `${fmtBytes(p.speed)}/s` : "", fmtEta(p.eta)].filter(Boolean).join("  ·  ");
+  const f = card.querySelector(".pfile");
+  if (f && p.label) f.textContent = p.label;
+  const badge = document.querySelector("#model-menu .model-row.active .state");
+  if (badge) badge.textContent = `${Math.floor(p.pct)}%`;
+}
+
+function setStatus(s) {
+  state.status = s;
+  renderStatus();
+  updateChips();
+  if (openMenu === "models") renderModelMenu();
+}
+
+/* ───────────────────────── model lifecycle ───────────────────────── */
+function getEngine(id) {
+  if (!state.engines.has(id)) state.engines.set(id, createEngine(getModel(id)));
+  return state.engines.get(id);
+}
+
+async function selectModel(id, { initial = false } = {}) {
+  if (!initial) {
+    if (state.busy) return toast("Please wait for the current speech to finish.");
+    if (isDownloading() && id !== state.modelId) return toast("A download is in progress — cancel it first to switch models.");
+    if (id === state.modelId) return;
+  }
+  const prev = state.modelId && state.modelId !== id ? state.engines.get(state.modelId) : null;
+  prev?.dispose();
+  state.modelId = id;
+  state.voices = [];
+  state.voice = null;
+  store.set("model", id);
+  const m = getModel(id);
+  const eng = getEngine(id);
+  const installed = await eng.isInstalled();
+  if (state.modelId !== id) return;
+  state.installed.set(id, installed);
+  updateChips();
+  if (installed) await loadCurrent();
+  else setStatus({ kind: "none" });
+}
+
+async function loadCurrent() {
+  const id = state.modelId, m = model(), eng = engine();
+  const token = ++state.loadToken;
+  setStatus({ kind: "loading", message: "Preparing…" });
+  try {
+    const voices = await eng.load(
+      (message) => { if (token === state.loadToken && state.status.kind === "loading") { state.status.message = message; const s = $("status-card").querySelector(".s"); if (s) s.textContent = message; } },
+      (p) => { if (token === state.loadToken) { state.status = { kind: "downloading", ...p }; patchProgress(p); } });
+    if (token !== state.loadToken || id !== state.modelId) return;
+    state.voices = voices.length ? voices : m.voiceList ? m.voiceList([]) : [];
+    const saved = store.get(`voice.${id}`, null);
+    state.voice = state.voices.find((v) => v.id === saved)?.id || state.voices.find((v) => v.id === m.defaults.voice)?.id || state.voices[0]?.id || null;
+    state.installed.set(id, true);
+    setStatus({ kind: "ready" });
+  } catch (err) {
+    if (token !== state.loadToken) return;
+    console.error(err);
+    setStatus({ kind: "error", message: friendly(err) });
+  }
+}
+
+async function startDownload() {
+  if (isDownloading()) return;
+  const id = state.modelId, eng = engine();
+  state.abort = new AbortController();
+  setStatus({ kind: "downloading", pct: 0, loaded: 0, total: model().size, label: "Connecting…" });
+  try {
+    await eng.install((p) => {
+      if (id !== state.modelId) return;
+      state.status = { kind: "downloading", ...p, starting: p.pct >= 99.5 };
+      patchProgress(p);
+    }, state.abort.signal);
+    state.installed.set(id, true);
+    state.abort = null;
+    if (id === state.modelId) await loadCurrent();
+  } catch (err) {
+    state.abort = null;
+    if (err?.name === "AbortError") { setStatus({ kind: "none" }); toast("Download cancelled."); return; }
+    console.error(err);
+    setStatus({ kind: "error", message: friendly(err) });
+  }
+}
+
+function cancelDownload() { state.abort?.abort(); }
+
+async function removeModel(id) {
+  const eng = getEngine(id);
+  await eng.uninstall();
+  state.installed.set(id, false);
+  if (id === state.modelId) { state.voices = []; state.voice = null; ++state.loadToken; setStatus({ kind: "none" }); }
+  toast(`${getModel(id).short} removed from this device.`);
+}
+
+function friendly(err) {
+  const msg = (err && err.message) || String(err);
+  if (/memory|alloc|OOM/i.test(msg)) return "Ran out of memory. Close other tabs or try a smaller model.";
+  if (/fetch|network|Failed to load/i.test(msg)) return `${msg} Check your connection.`;
+  return msg;
+}
+
+/* ───────────────────────── audio utils ───────────────────────── */
+function encodeWav(samples, sr) {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i] || 0));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+const BARS = 44;
+function peaksOf(getAbs, n) {
+  const out = [], step = Math.max(1, Math.floor(n / BARS));
+  for (let b = 0; b < BARS; b++) {
+    let sum = 0, c = 0;
+    for (let i = b * step; i < Math.min(n, (b + 1) * step); i++) { sum += getAbs(i); c++; }
+    out.push(Math.max(0.1, Math.min(1, (sum / (c || 1)) * 4.2)));
+  }
+  return out;
+}
+const peaksFromFloat = (f) => peaksOf((i) => Math.abs(f[i]), f.length);
+async function peaksFromWav(blob) {
+  try {
+    const dv = new DataView(await blob.arrayBuffer());
+    const n = (dv.byteLength - 44) >> 1;
+    return { peaks: peaksOf((i) => Math.abs(dv.getInt16(44 + i * 2, true)) / 32768, n), duration: n / dv.getUint32(24, true) };
+  } catch { return { peaks: Array(BARS).fill(0.3), duration: 0 }; }
+}
+
+/* ───────────────────────── player ───────────────────────── */
+let activeAudio = null;
+function buildPlayer(url, peaks, duration) {
+  const audio = new Audio(url);
+  audio.preload = "metadata";
+  const bars = () => peaks.map((p) => h("i", { style: `--h:${Math.round(p * 100)}%` }));
+  const fill = h("div", { class: "fill" }, bars());
+  const wave = h("div", { class: "wave", role: "slider", "aria-label": "Seek", tabindex: "0" }, bars(), fill);
+  const btn = h("button", { class: "play-btn", "aria-label": "Play" });
+  btn.innerHTML = ICONS.play;
+  const time = h("span", { class: "time" }, fmtTime(duration));
+  let raf = 0;
+  const dur = () => (isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration);
+  const paint = () => {
+    wave.style.setProperty("--p", `${Math.min(100, (audio.currentTime / dur()) * 100)}%`);
+    time.textContent = fmtTime(audio.paused && !audio.currentTime ? dur() : dur() - audio.currentTime);
+    if (!audio.paused) raf = requestAnimationFrame(paint);
+  };
+  btn.onclick = () => { if (audio.paused) audio.play().catch(() => toast("Couldn't play audio.")); else audio.pause(); };
+  audio.onplay = () => { if (activeAudio && activeAudio !== audio) activeAudio.pause(); activeAudio = audio; btn.innerHTML = ICONS.pause; btn.setAttribute("aria-label", "Pause"); cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
+  audio.onpause = () => { btn.innerHTML = ICONS.play; btn.setAttribute("aria-label", "Play"); cancelAnimationFrame(raf); paint(); };
+  audio.onended = () => { audio.currentTime = 0; paint(); };
+  audio.onloadedmetadata = paint;
+  const seek = (e) => { const r = wave.getBoundingClientRect(); audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur(); paint(); };
+  let dragging = false;
+  wave.onpointerdown = (e) => { dragging = true; wave.setPointerCapture(e.pointerId); seek(e); };
+  wave.onpointermove = (e) => { if (dragging) seek(e); };
+  wave.onpointerup = () => { dragging = false; };
+  wave.onkeydown = (e) => { if (e.key === "ArrowRight") audio.currentTime += 2; else if (e.key === "ArrowLeft") audio.currentTime -= 2; else if (e.key === " ") { e.preventDefault(); btn.click(); } paint(); };
+  return { el: h("div", { class: "player" }, btn, wave, time), audio };
+}
+
+/* ───────────────────────── history (IndexedDB) ───────────────────────── */
+let dbp;
+const db = () => (dbp ||= new Promise((res, rej) => {
+  const r = indexedDB.open("voice_studio_history_db", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("history", { keyPath: "id" });
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+}));
+const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("history", mode); const out = fn(t.objectStore("history")); t.oncomplete = () => res(out?.result); t.onerror = () => rej(t.error); }); };
+const dbPut = (item) => tx("readwrite", (s) => s.put(item)).catch((e) => console.warn("history save failed", e));
+const dbDel = (id) => tx("readwrite", (s) => s.delete(id)).catch(() => {});
+const dbClear = () => tx("readwrite", (s) => s.clear()).catch(() => {});
+const dbAll = () => tx("readonly", (s) => s.getAll()).then((r) => r || []).catch(() => []);
+const KEEP_AUDIO = 8;
+
+/* ───────────────────────── thread rendering ───────────────────────── */
+const inner = () => $("thread-inner");
+function scrollDown() { const t = $("thread"); requestAnimationFrame(() => t.scrollTo({ top: t.scrollHeight })); }
+function setHero() { $("hero").hidden = state.items.size > 0; }
+
+function userBubble(text) { return h("div", { class: "msg-user" }, text); }
+
+function aiShell(m, body) { return h("div", { class: "msg-ai" }, logoEl(m, 32), h("div", { class: "body" }, body)); }
+
+function pendingBubble(m) {
+  const lbl = h("span", {}, "Synthesizing…");
+  const bar = h("div", { class: "thin-bar", hidden: true }, h("div"));
+  const el = aiShell(m, h("div", { class: "gen" }, h("div", { class: "lbl" }, h("span", { class: "spin" }), lbl), bar, h("div", { class: "shimmer" }), h("div", { class: "shimmer s" })));
+  el.update = ({ label, step, total }) => {
+    if (label) lbl.textContent = label;
+    if (total > 1) { bar.hidden = false; bar.firstChild.style.width = `${Math.min(100, ((step || 0) / total) * 100)}%`; }
+  };
+  return el;
+}
+
+function resultBubble(item) {
+  const m = getModel(item.modelId) || MODELS.find((x) => x.short === item.modelName) || { short: item.modelName || "TTS" };
+  const body = h("div");
+  const meta = h("div", { class: "msg-meta" });
+  const info = [m.short, item.voice, item.speed && item.speed !== "1.00" && item.speed !== "1" ? `${item.speed}×` : null, item.genMs ? `${(item.genMs / 1000).toFixed(1)}s to generate` : null].filter(Boolean).join(" · ");
+  meta.append(h("span", { class: "info" }, info));
+  const url = item.audioBlob ? URL.createObjectURL(item.audioBlob) : null;
+  const el = aiShell(m, body);
+
+  if (url) {
+    const player = buildPlayer(url, item.peaks || Array(BARS).fill(0.3), item.duration || 0);
+    el.player = player;
+    body.append(player.el);
+    if (!item.peaks) peaksFromWav(item.audioBlob).then(({ peaks, duration }) => { const np = buildPlayer(url, peaks, duration); player.el.replaceWith(np.el); el.player = np; });
+    const dl = h("a", { class: "act", href: url, download: `voice-${item.id}.wav`, title: "Download WAV", "aria-label": "Download" });
+    dl.innerHTML = ICONS.download;
+    meta.append(dl);
+  } else {
+    body.append(h("div", { class: "note" }, "This clip's audio was cleared to save space. You can regenerate it."));
+  }
+  const act = (icon, title, fn) => { const b = h("button", { class: "act", title, "aria-label": title, onclick: (e) => fn(e.currentTarget) }); b.innerHTML = icon; return b; };
+  meta.append(
+    act(ICONS.redo, "Generate again", () => synthesize(item.text)),
+    act(ICONS.copy, "Copy text", () => navigator.clipboard?.writeText(item.text).then(() => toast("Text copied")).catch(() => {})),
+    act(ICONS.trash, "Delete", (b) => confirmTap(b, "Delete?", () => removeItem(item.id))));
+  body.append(meta);
+  return el;
+}
+
+async function removeItem(id) {
+  const it = state.items.get(id);
+  it?.aiEl.player?.audio.pause();
+  it?.userEl.remove(); it?.aiEl.remove();
+  state.items.delete(id);
+  state.history = state.history.filter((x) => x.id !== id);
+  await dbDel(id);
+  setHero();
+}
+
+function pruneOld() {
+  const sorted = [...state.history].sort((a, b) => b.timestamp - a.timestamp);
+  sorted.slice(KEEP_AUDIO).forEach((it) => {
+    if (!it.audioBlob) return;
+    it.audioBlob = null; it.audioPurged = true;
+    dbPut(it);
+    const ui = state.items.get(it.id);
+    if (ui) { const nb = resultBubble(it); ui.aiEl.replaceWith(nb); ui.aiEl = nb; }
+  });
+}
+
+/* ───────────────────────── synthesis ───────────────────────── */
+async function synthesize(rawText) {
+  const text = (rawText ?? $("input").value).trim();
+  if (!text || state.busy) return;
+  if (state.status.kind !== "ready") return toast("Download and start a model first.");
+  const m = model(), eng = engine();
+  state.busy = true;
+  updateChips();
+
+  const userEl = userBubble(text);
+  const pending = pendingBubble(m);
+  inner().append(userEl, pending);
+  state.items.set("pending", { userEl, aiEl: pending });
+  setHero();
+  if (rawText == null) { $("input").value = ""; autosize(); }
+  scrollDown();
+
+  const t0 = performance.now();
+  try {
+    const extras = {};
+    for (const ex of m.extras) extras[ex.id] = extraValue(m, ex);
+    const { samples, sampleRate } = await eng.speak(text, { voice: state.voice, speed: state.speed, extras }, (p) => pending.update(p));
+    if (!samples.length) throw new Error("The model returned silence for that text.");
+    let peak = 0;
+    for (let i = 0; i < samples.length; i += 17) peak = Math.max(peak, Math.abs(samples[i]));
+    if (!(peak > 0.0005)) throw new Error("The model produced silence for that text. Try different wording.");
+
+    const id = Date.now().toString();
+    const voiceName = state.voices.find((v) => v.id === state.voice)?.name || "";
+    const item = {
+      id, text, modelId: m.id, modelName: m.short, voice: voiceName, speed: state.speed.toFixed(2), timestamp: Date.now(),
+      audioBlob: encodeWav(samples, sampleRate), peaks: peaksFromFloat(samples), duration: samples.length / sampleRate,
+      genMs: Math.round(performance.now() - t0), sampleRate,
+    };
+    const bubble = resultBubble(item);
+    state.items.delete("pending");
+    pending.replaceWith(bubble);
+    state.items.set(id, { userEl, aiEl: bubble });
+    state.history.push(item);
+    await dbPut(item);
+    pruneOld();
+    scrollDown();
+    bubble.player?.audio.play().catch(() => {});
+  } catch (err) {
+    console.error(err);
+    state.items.delete("pending");
+    pending.replaceWith(aiShell(m, h("div", { class: "note err" }, friendly(err))));
+    userEl.dataset.failed = "1";
+    if (rawText == null && !$("input").value) { $("input").value = text; autosize(); }
+    scrollDown();
+  } finally {
+    state.busy = false;
+    updateChips();
+  }
+}
+
+async function clearAll() {
+  activeAudio?.pause();
+  for (const [, ui] of state.items) { ui.userEl.remove(); ui.aiEl.remove(); }
+  state.items.clear(); state.history = [];
+  await dbClear();
+  setHero();
+  toast("Conversation cleared.");
+}
+
+/* ───────────────────────── composer ───────────────────────── */
+const input = $("input");
+function autosize() {
+  input.style.height = "auto";
+  input.style.height = Math.min(200, input.scrollHeight) + "px";
+  const n = input.value.length;
+  $("counter").textContent = n > 0 ? `${n} / 2000` : "";
+}
+input.addEventListener("input", () => { autosize(); updateChips(); });
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); synthesize(); }
+});
+$("send").onclick = () => synthesize();
+$("clear-btn").onclick = (e) => {
+  if (!state.items.size) return toast("Nothing to clear yet.");
+  confirmTap(e.currentTarget, "Clear all?", clearAll);
+};
+
+/* ───────────────────────── boot ───────────────────────── */
+async function boot() {
+  const hour = new Date().getHours();
+  $("hero-hi").textContent = hour < 5 ? "Hello, night owl" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  buildSuggestions();
+
+  // Which models are already on this device?
+  await Promise.all(MODELS.map(async (m) => state.installed.set(m.id, await getEngine(m.id).isInstalled().catch(() => false))));
+
+  const saved = store.get("model", null);
+  const first = getModel(saved) ? saved : MODELS.find((m) => state.installed.get(m.id))?.id || "kitten-nano";
+  await selectModel(first, { initial: true });
+
+  const hist = (await dbAll()).sort((a, b) => a.timestamp - b.timestamp);
+  state.history = hist;
+  for (const it of hist) {
+    const userEl = userBubble(it.text), aiEl = resultBubble(it);
+    inner().append(userEl, aiEl);
+    state.items.set(it.id, { userEl, aiEl });
+  }
+  setHero();
+  if (hist.length) scrollDown();
+  autosize();
+}
+
+window.addEventListener("unhandledrejection", (e) => console.error("Unhandled:", e.reason));
+boot();

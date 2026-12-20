@@ -2,2132 +2,352 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Voice AI Studio Dashboard</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#ffffff" />
+<title>Voice Studio · On-device text to speech</title>
+<meta name="description" content="Chat with a voice. Download a model once and generate speech entirely in your browser, with no server and no account." />
+<link rel="icon" href="assets/logos/kitten.webp" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
 <style>
   :root {
-    --bg: #f4f6f9;
-    --card: #ffffff;
-    --border: #e2e8f0;
-    --border-light: #f1f5f9;
-    --text: #0f172a;
-    --text-muted: #64748b;
-    --text-faint: #94a3b8;
-    --accent: #0f172a;
-    --accent-hover: #1e293b;
-    --green: #10b981;
-    --amber: #f59e0b;
-    --red: #ef4444;
-    --radius: 16px;
-    --radius-sm: 8px;
-    --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
+    --bg: #ffffff;
+    --surface: #f0f4f9;
+    --surface-2: #e4eaf3;
+    --surface-3: #dde3ea;
+    --text: #1f1f1f;
+    --muted: #5f6368;
+    --faint: #8a9099;
+    --line: #e1e5ea;
+    --hover: rgba(31, 31, 31, 0.06);
+    --accent: #0b57d0;
+    --accent-ink: #ffffff;
+    --accent-soft: #d3e3fd;
+    --ok: #146c2e;
+    --ok-soft: #c4eed0;
+    --danger: #b3261e;
+    --warn: #8c5a00;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 28px rgba(31,41,55,.14);
+    --grad: linear-gradient(90deg, #4285f4 0%, #9b72cb 50%, #d96570 100%);
+    --font: "Google Sans", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --topbar: 60px;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #131314;
+    --surface: #1e1f20;
+    --surface-2: #282a2c;
+    --surface-3: #333537;
+    --text: #e3e3e3;
+    --muted: #a8adb4;
+    --faint: #7b8088;
+    --line: #2f3133;
+    --hover: rgba(255, 255, 255, 0.08);
+    --accent: #a8c7fa;
+    --accent-ink: #062e6f;
+    --accent-soft: #0842a0;
+    --ok: #6dd58c;
+    --ok-soft: #0f5223;
+    --danger: #f2b8b5;
+    --warn: #f5c26b;
+    --shadow: 0 1px 2px rgba(0,0,0,.5), 0 10px 32px rgba(0,0,0,.5);
+    color-scheme: dark;
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
   body {
-    background-color: var(--bg);
-    color: var(--text);
-    font-family: var(--font);
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    -webkit-font-smoothing: antialiased;
+    background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.5;
+    -webkit-font-smoothing: antialiased; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+  [hidden] { display: none !important; }
+  svg { display: block; flex-shrink: 0; }
+  .icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .app { height: 100dvh; display: flex; flex-direction: column; position: relative; }
+
+  /* ── top bar ── */
+  .topbar {
+    height: var(--topbar); padding: 0 12px calc(0px) 12px; padding-top: env(safe-area-inset-top);
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0; position: relative; z-index: 30;
+  }
+  .topbar .spacer { flex: 1; }
+  .icon-btn {
+    width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: var(--muted);
+    transition: background .15s, color .15s;
+  }
+  .icon-btn:hover { background: var(--hover); color: var(--text); }
+  .icon-btn.confirm { background: var(--danger); color: var(--bg); width: auto; padding: 0 14px; border-radius: 21px; font-size: 13px; font-weight: 500; }
+
+  .model-pill {
+    display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px 0 6px; border-radius: 22px;
+    transition: background .15s; max-width: calc(100vw - 130px);
+  }
+  .model-pill:hover, .model-pill[aria-expanded="true"] { background: var(--hover); }
+  .model-pill .name { font-weight: 500; font-size: 17px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .model-pill .chev { color: var(--muted); transition: transform .2s; width: 18px; height: 18px; }
+  .model-pill[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .sub-badge {
+    font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: var(--surface); color: var(--muted);
+    white-space: nowrap;
   }
 
-  /* --- Top Right Screen Clock --- */
-  .screen-clock {
-    position: absolute;
-    top: 20px;
-    right: 20px;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-muted);
-    z-index: 100;
+  /* ── logos ── */
+  .logo {
+    width: var(--s, 32px); height: var(--s, 32px); border-radius: 50%; overflow: hidden; flex-shrink: 0; position: relative;
+    background: var(--surface-2); box-shadow: inset 0 0 0 1px rgba(128,128,128,.22);
+    display: grid; place-items: center; color: #fff; font-weight: 600; font-size: calc(var(--s, 32px) * .38); letter-spacing: -.02em;
   }
+  .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .logo .dot {
+    position: absolute; right: 0; bottom: 0; width: 28%; height: 28%; min-width: 8px; min-height: 8px; border-radius: 50%;
+    background: var(--faint); box-shadow: 0 0 0 2px var(--bg);
+  }
+  .logo .dot.ready { background: #1e9e4a; }
+  .logo .dot.busy { background: #e8a200; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
 
-  /* --- Main Layout Wrapper --- */
-  .main-content {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    padding: 60px 32px 40px;
+  /* ── menus / sheets ── */
+  .scrim { position: fixed; inset: 0; z-index: 40; background: transparent; }
+  .scrim.dim { background: rgba(0,0,0,.4); }
+  .menu {
+    position: fixed; z-index: 50; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow);
+    opacity: 0; visibility: hidden; transform: translateY(-6px) scale(.98); transform-origin: top left;
+    transition: opacity .16s, transform .16s, visibility .16s; max-height: calc(100dvh - var(--topbar) - 24px); overflow: auto;
+    overscroll-behavior: contain;
   }
+  .menu.open { opacity: 1; visibility: visible; transform: none; }
+  #model-menu { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); left: 12px; width: min(400px, calc(100vw - 24px)); padding: 8px; }
+  #settings-sheet { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); right: 12px; width: min(380px, calc(100vw - 24px)); transform-origin: top right; padding: 6px 6px 10px; }
+  .menu h3 { font-size: 12px; font-weight: 500; color: var(--muted); padding: 10px 12px 6px; letter-spacing: .02em; }
 
-  /* --- 2-Column Grid --- */
-  .container {
-    width: 100%;
-    max-width: 1160px;
-    display: grid;
-    grid-template-columns: 1.08fr 0.92fr;
-    gap: 20px;
-    align-items: stretch;
+  .model-row {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px;
+    transition: background .12s;
   }
+  .model-row:hover { background: var(--hover); }
+  .model-row.active { background: var(--accent-soft); }
+  .model-row .info { flex: 1; min-width: 0; }
+  .model-row .t { font-weight: 500; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+  .model-row .d { font-size: 12.5px; color: var(--muted); line-height: 1.35; margin-top: 1px; }
+  .model-row .m { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-top: 3px; }
+  .chip-tag { font-size: 10.5px; font-weight: 500; padding: 1px 7px; border-radius: 8px; background: var(--surface-3); color: var(--muted); font-family: var(--font); }
+  .state {
+    font-size: 11.5px; font-weight: 500; padding: 4px 10px; border-radius: 12px; white-space: nowrap; flex-shrink: 0;
+    background: var(--surface-3); color: var(--muted);
+  }
+  .state.ready { background: var(--ok-soft); color: var(--ok); }
+  .state.busy { background: var(--accent-soft); color: var(--accent); }
+  .model-row.active .state:not(.ready) { background: var(--bg); }
 
-  /* Base Card */
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  /* settings content */
+  .sec { padding: 10px 14px; }
+  .sec + .sec { border-top: 1px solid var(--line); }
+  .sec-title { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .02em; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; }
+  .sec-title .val { font-family: var(--mono); color: var(--text); font-size: 12px; }
+  .field-hint { font-size: 12px; color: var(--faint); margin-top: 6px; }
+  select.select {
+    width: 100%; appearance: none; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a9099' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+    border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 14px; padding: 10px 36px 10px 14px; border-radius: 12px; cursor: pointer;
   }
+  select.select:disabled { opacity: .6; cursor: default; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; background: var(--surface-3); outline-offset: 6px; cursor: pointer; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 0; box-shadow: 0 0 0 4px var(--accent-soft); }
+  input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 0; }
+  .seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
+  .seg button { flex: 1; padding: 7px 0; border-radius: 9px; font-size: 13px; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+  .row-btn {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 14px; border-radius: 12px;
+    border: 1px solid var(--line); font-size: 13.5px; background: var(--bg);
+  }
+  .row-btn:hover { background: var(--hover); }
+  .row-btn.danger { color: var(--danger); }
+  .about { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+  .about a { color: var(--accent); text-decoration: none; }
+  .about a:hover { text-decoration: underline; }
 
-  .card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-  }
+  /* ── thread ── */
+  .thread { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding: 8px 16px 24px; }
+  .thread-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; min-height: 100%; }
 
-  .card-title {
-    font-size: 14.5px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: var(--text);
+  .hero { margin: auto 0; padding: 6vh 0 2vh; display: flex; flex-direction: column; gap: 10px; animation: rise .5s ease both; }
+  .hero .logo { --s: 52px; margin-bottom: 14px; }
+  .hero h1 { font-size: clamp(34px, 6.4vw, 54px); font-weight: 500; letter-spacing: -.03em; line-height: 1.08;
+    background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; }
+  .hero h2 { font-size: clamp(30px, 5.6vw, 48px); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; color: var(--faint); }
+  .hero p { color: var(--muted); margin-top: 8px; max-width: 520px; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .suggest button {
+    background: var(--surface); padding: 12px 16px; border-radius: 16px; font-size: 14px; text-align: left; max-width: 300px;
+    transition: background .15s, transform .15s; line-height: 1.4;
   }
+  .suggest button:hover { background: var(--surface-2); transform: translateY(-1px); }
+  .suggest .k { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 
-  /* --- Left Column Layout --- */
-  .left-col {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    height: 100%;
-  }
+  .msg-user { align-self: flex-end; max-width: min(85%, 560px); background: var(--surface); padding: 12px 18px; border-radius: 22px 22px 6px 22px; white-space: pre-wrap; word-break: break-word; animation: rise .25s ease both; }
+  .msg-ai { display: flex; gap: 14px; align-items: flex-start; animation: rise .3s ease both; }
+  .msg-ai .body { flex: 1; min-width: 0; padding-top: 2px; }
 
-  /* 1. Interactive Identity Dropdown Card */
-  .identity-card-wrap {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-    position: relative;
-    user-select: none;
-    transition: border-color 0.15s ease;
-  }
-  .identity-card-wrap:hover {
-    border-color: #cbd5e1;
-  }
+  .player { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: 28px; padding: 8px 16px 8px 8px; max-width: 520px; }
+  .play-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex-shrink: 0; transition: transform .1s; }
+  .play-btn:active { transform: scale(.92); }
+  .play-btn svg { width: 18px; height: 18px; fill: currentColor; }
+  .wave { position: relative; flex: 1; height: 36px; display: flex; align-items: center; gap: 2px; cursor: pointer; touch-action: none; }
+  .wave i { flex: 1; min-width: 2px; border-radius: 2px; background: var(--surface-3); height: var(--h); transition: background .1s; }
+  .wave .fill { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); pointer-events: none; }
+  .wave .fill i { background: var(--accent); }
+  .time { font-family: var(--mono); font-size: 12px; color: var(--muted); min-width: 34px; text-align: right; }
 
-  .identity-card {
-    padding: 12px 18px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    cursor: pointer;
-    border-radius: var(--radius);
-    transition: background 0.15s ease;
-  }
-  .identity-card:hover {
-    background: #fafbfc;
-  }
+  .msg-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin-top: 6px; color: var(--faint); font-size: 12.5px; }
+  .msg-meta .info { margin-right: 6px; }
+  .act { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+  .act:hover { background: var(--hover); color: var(--text); }
+  .act .icon { width: 18px; height: 18px; }
+  .act.confirm { width: auto; padding: 0 12px; border-radius: 17px; background: var(--danger); color: var(--bg); font-size: 12.5px; }
 
-  .brand-group {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
+  .gen { display: flex; flex-direction: column; gap: 10px; max-width: 520px; padding-top: 4px; }
+  .gen .lbl { font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .shimmer { height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.3s linear infinite; }
+  .shimmer.s { width: 62%; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--surface-3); border-top-color: var(--accent); animation: rot .8s linear infinite; flex-shrink: 0; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .thin-bar { height: 3px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+  .thin-bar > div { height: 100%; width: 0; background: var(--grad); transition: width .25s; }
 
-  .brand-logo-wrap {
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    overflow: hidden;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
-  }
+  .note { font-size: 13.5px; color: var(--muted); background: var(--surface); padding: 10px 14px; border-radius: 14px; max-width: 520px; }
+  .note.err { background: color-mix(in srgb, var(--danger) 12%, var(--bg)); color: var(--danger); }
 
-  .brand-logo-img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
+  /* ── composer ── */
+  .dock { flex-shrink: 0; padding: 0 16px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 78%, transparent); }
+  .dock-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 
-  .brand-meta h1 {
-    font-size: 14.5px;
-    font-weight: 700;
-    line-height: 1.2;
-    color: var(--text);
-  }
+  .status-card { background: var(--surface); border-radius: 22px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; animation: rise .3s ease both; }
+  .status-top { display: flex; align-items: center; gap: 12px; }
+  .status-top .txt { flex: 1; min-width: 0; }
+  .status-top .h { font-weight: 500; font-size: 14.5px; }
+  .status-top .s { font-size: 12.5px; color: var(--muted); }
+  .btn { height: 38px; padding: 0 18px; border-radius: 19px; font-size: 14px; font-weight: 500; background: var(--accent); color: var(--accent-ink); white-space: nowrap; transition: filter .15s, transform .1s; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(.97); }
+  .btn.ghost { background: transparent; color: var(--accent); }
+  .btn.ghost:hover { background: var(--hover); filter: none; }
+  .btn.tonal { background: var(--accent-soft); color: var(--accent); }
+  .progress { display: flex; flex-direction: column; gap: 8px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; position: relative; }
+  .bar > div { height: 100%; width: 0; border-radius: 4px; background: var(--grad); transition: width .2s linear; }
+  .bar.ind > div { width: 38% !important; animation: slide 1.1s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(270%); } }
+  .pstats { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+  .pstats b { color: var(--text); font-weight: 500; }
+  .pfile { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .brand-meta p {
-    font-size: 11.5px;
-    color: var(--text-muted);
+  .composer { background: var(--surface); border-radius: 28px; padding: 10px 10px 8px 20px; display: flex; flex-direction: column; gap: 4px; transition: box-shadow .15s, background .15s; }
+  .composer:focus-within { box-shadow: 0 0 0 1px var(--line), 0 2px 12px rgba(0,0,0,.08); background: var(--surface); }
+  .composer textarea {
+    width: 100%; background: transparent; border: 0; outline: 0; resize: none; color: var(--text); font: inherit; font-size: 16px;
+    line-height: 1.5; max-height: 200px; min-height: 28px; padding: 6px 0; overflow-y: auto;
   }
+  .composer textarea::placeholder { color: var(--faint); }
+  .composer-row { display: flex; align-items: center; gap: 6px; }
+  .chip { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); max-width: 46vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: transparent; }
+  .chip:hover { background: var(--hover); color: var(--text); }
+  .chip .icon { width: 16px; height: 16px; }
+  .counter { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--faint); padding-right: 6px; }
+  .send { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex-shrink: 0; transition: opacity .15s, transform .1s; }
+  .send:disabled { background: var(--surface-3); color: var(--faint); }
+  .send:not(:disabled):active { transform: scale(.92); }
+  .send .icon { stroke-width: 2.2; }
+  .fine { text-align: center; font-size: 11.5px; color: var(--faint); padding: 0 8px; }
+  .fine a { color: inherit; }
 
-  .identity-right {
-    display: flex;
-    align-items: center;
-  }
+  .toast { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 14px; font-size: 13.5px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 80; max-width: min(92vw, 460px); text-align: center; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-  .identity-divider {
-    width: 1px;
-    height: 28px;
-    background: var(--border);
-    margin: 0 16px;
-  }
-
-  .stats-badges {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  @media (max-width: 480px) {
-    .stats-badges {
-      display: flex;
-      align-items: end;
-      flex-direction: column;
+  /* ── mobile ── */
+  @media (max-width: 720px) {
+    .thread { padding: 4px 14px 16px; }
+    .dock { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); }
+    .fine .long { display: none; }
+    #model-menu { left: 8px; width: calc(100vw - 16px); }
+    #settings-sheet {
+      top: auto; bottom: 0; right: 0; left: 0; width: 100%; border-radius: 28px 28px 0 0; transform: translateY(100%);
+      max-height: 86dvh; padding-bottom: calc(14px + env(safe-area-inset-bottom)); transform-origin: bottom;
     }
-  }
-
-  .stat-pill {
-    font-size: 11px;
-    font-weight: 600;
-    font-family: var(--font-mono);
-    color: var(--text-muted);
-    background: var(--border-light);
-    border: 1px solid var(--border);
-    padding: 3px 8px;
-    border-radius: 6px;
-  }
-
-  .dropdown-chevron-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-muted);
-    transition: transform 0.2s ease, color 0.15s ease;
-  }
-  .identity-card-wrap.open .dropdown-chevron-wrap {
-    transform: rotate(180deg);
-    color: var(--text);
-  }
-
-  /* Dropdown Menu Drawer */
-  .identity-dropdown-drawer {
-    display: none;
-    padding: 8px 14px 14px;
-    border-top: 1px solid var(--border-light);
-    flex-direction: column;
-    gap: 8px;
-  }
-  .identity-dropdown-drawer.open {
-    display: flex;
-  }
-
-  .model-option-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: #ffffff;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .model-option-row:hover {
-    border-color: var(--accent);
-    background: #fafbfc;
-  }
-  .model-option-row.active {
-    border-color: var(--accent);
-    background: var(--border-light);
-  }
-
-  .opt-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .opt-icon-mini {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #ffffff;
-    flex-shrink: 0;
-  }
-  .opt-icon-mini img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-
-  .opt-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .opt-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-  }
-  .opt-desc {
-    font-size: 11px;
-    color: var(--text-muted);
-    font-family: var(--font-mono);
-  }
-
-  .opt-status-tag {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 8px;
-    border-radius: 6px;
-    font-family: var(--font-mono);
-    border: 1px solid var(--border);
-    background: var(--border-light);
-    color: var(--text-muted);
-  }
-  .opt-status-tag.active {
-    background: var(--accent);
-    color: #ffffff;
-    border-color: var(--accent);
-  }
-  .opt-status-tag.downloaded {
-    color: var(--green);
-    border-color: #a7f3d0;
-    background: #ecfdf5;
-  }
-
-  /* 2. Model Engine Cache Card */
-  .model-card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 16px 18px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-  }
-
-  .model-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .model-info-title {
-    font-size: 13.5px;
-    font-weight: 700;
-  }
-
-  .model-info-sub {
-    font-size: 11.5px;
-    color: var(--text-muted);
-    font-family: var(--font-mono);
-    margin-top: 1px;
-  }
-
-  .status-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: var(--border-light);
-    border: 1px solid var(--border);
-    padding: 4px 10px;
-    border-radius: 100px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--text-muted);
-  }
-
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--amber);
-  }
-  .dot.ready { background: var(--green); }
-  .dot.busy { background: var(--amber); animation: pulse 1.2s infinite ease-in-out; }
-  .dot.error { background: var(--red); }
-  .dot.idle { background: var(--text-faint); }
-  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-
-  .download-progress {
-    margin-top: 12px;
-    display: none;
-  }
-
-  .progress-info {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--text-muted);
-    margin-bottom: 5px;
-  }
-
-  .progress-bar-bg {
-    height: 5px;
-    background: var(--border-light);
-    border-radius: 100px;
-    overflow: hidden;
-  }
-
-  .progress-bar-fill {
-    height: 100%;
-    width: 0%;
-    background: var(--accent);
-    transition: width 0.15s ease;
-  }
-
-  .model-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border-light);
-  }
-
-  .model-size-label {
-    font-size: 11.5px;
-    font-weight: 500;
-    color: var(--text-muted);
-  }
-
-  .btn-action-primary {
-    background: var(--accent);
-    color: #ffffff;
-    border: 1px solid var(--accent);
-    padding: 5px 12px;
-    border-radius: var(--radius-sm);
-    font-size: 11.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .btn-action-primary:hover {
-    background: var(--accent-hover);
-  }
-
-  .btn-delete-cache {
-    background: transparent;
-    color: var(--red);
-    border: 1px solid #fee2e2;
-    padding: 4px 10px;
-    border-radius: var(--radius-sm);
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .btn-delete-cache:hover {
-    background: #fef2f2;
-    border-color: #fca5a5;
-  }
-
-  /* 3. Synthesizer Card */
-  .synth-card {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-  
-  .field-label {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .counter {
-    font-size: 11.5px;
-    font-weight: 500;
-    color: var(--text-faint);
-    font-family: var(--font-mono);
-  }
-
-  textarea.input-text {
-    width: 100%;
-    height: 110px;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 12px 14px;
-    font-size: 13px;
-    font-family: inherit;
-    color: var(--text);
-    line-height: 1.5;
-    resize: none;
-    outline: none;
-    transition: border-color 0.15s ease;
-  }
-  textarea.input-text:focus { border-color: var(--text); }
-
-  .controls-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    margin-bottom: 14px;
-  }
-
-  select.input-select {
-    width: 100%;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 9px 12px;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--text);
-    outline: none;
-    cursor: pointer;
-  }
-  select.input-select:focus { border-color: var(--text); }
-
-  .slider-container {
-    display: flex;
-    align-items: center;
-    height: 38px;
-  }
-
-  input[type="range"] {
-    -webkit-appearance: none;
-    width: 100%;
-    height: 5px;
-    background: var(--border);
-    border-radius: 100px;
-    outline: none;
-  }
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    background: var(--accent);
-    cursor: pointer;
-  }
-
-  .btn-generate {
-    width: 100%;
-    background: var(--accent);
-    color: #ffffff;
-    border: none;
-    border-radius: var(--radius-sm);
-    padding: 12px 16px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.15s ease;
-  }
-  .btn-generate:hover:not(:disabled) { background: var(--accent-hover); }
-  .btn-generate:disabled { opacity: 0.45; cursor: not-allowed; }
-
-  /* --- Right Column Layout --- */
-  .right-col {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    height: 100%;
-  }
-
-  /* Waveform Audio Player Card */
-  .audio-card {
-    display: none;
-    padding: 12px 18px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-    animation: fadeIn 0.25s ease-out;
-  }
-  .audio-card.show {
-    display: block;
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  .custom-voice-player {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    width: 100%;
-  }
-
-  .voice-play-btn {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    color: var(--text);
-    padding: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: transform 0.1s ease, color 0.15s ease;
-  }
-  .voice-play-btn:hover { color: var(--accent-hover); }
-  .voice-play-btn:active { transform: scale(0.92); }
-  .voice-play-btn svg { width: 20px; height: 20px; fill: currentColor; }
-
-  .waveform-container {
-    flex: 1;
-    height: 36px;
-    display: flex;
-    align-items: center;
-    position: relative;
-    cursor: pointer;
-  }
-
-  #waveform-canvas {
-    width: 100%;
-    height: 36px;
-    display: block;
-  }
-
-  .voice-player-end {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-  }
-
-  .voice-duration {
-    font-family: var(--font-mono);
-    font-size: 11.5px;
-    color: var(--text-muted);
-    min-width: 32px;
-    text-align: right;
-  }
-
-  .voice-download {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    color: var(--text-muted);
-    padding: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    transition: color 0.15s ease, background 0.15s ease;
-  }
-  .voice-download:hover { color: var(--text); background: var(--border-light); }
-  .voice-download svg { width: 15px; height: 15px; }
-
-  /* History Card */
-  .history-card {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-  }
-
-  .history-header-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .pill-count {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-muted);
-    background: var(--border-light);
-    border: 1px solid var(--border);
-    padding: 2px 8px;
-    border-radius: 100px;
-  }
-
-  .btn-clear-history {
-    background: transparent;
-    border: none;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: color 0.15s ease;
-  }
-  .btn-clear-history:hover { color: var(--red); }
-
-  .history-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding-right: 4px;
-  }
-
-  .history-empty {
-    text-align: center;
-    margin: auto;
-    color: var(--text-faint);
-    font-size: 13px;
-  }
-
-  .history-item {
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .history-text {
-    font-size: 12.5px;
-    color: var(--text);
-    line-height: 1.45;
-    word-break: break-word;
-  }
-
-  .history-meta {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 11px;
-    color: var(--text-muted);
-  }
-
-  .history-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  
-  .tag {
-    background: var(--border-light);
-    border: 1px solid var(--border);
-    padding: 2px 6px;
-    border-radius: 4px;
-    font-weight: 500;
-  }
-  .tag.model-tag {
-    color: var(--accent);
-    background: #e2e8f0;
-    border-color: #cbd5e1;
-    font-weight: 600;
-    font-family: var(--font-mono);
-  }
-  .tag.purged { color: var(--amber); background: #fef3c7; border-color: #fde68a; }
-
-  .history-actions { display: flex; align-items: center; gap: 4px; }
-
-  .btn-icon {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    color: var(--text-muted);
-    padding: 4px;
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s ease;
-  }
-  .btn-icon:hover { color: var(--text); background: var(--border-light); }
-  .btn-icon.delete:hover { color: var(--red); background: #fee2e2; }
-  .btn-icon svg { width: 14px; height: 14px; }
-
-  /* Footer */
-  .screen-footer {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 20px;
-    font-size: 12.5px;
-    color: var(--text-muted);
-  }
-
-  .screen-footer a {
-    color: var(--text);
-    text-decoration: none;
-    font-weight: 600;
-    transition: color 0.15s ease;
-  }
-
-  .screen-footer a:hover {
-    color: var(--text-muted);
-    text-decoration: underline;
-  }
-
-  @media (max-width: 860px) {
-    .screen-clock { display: none; }
-    .main-content { padding: 16px 14px 0; align-items: flex-start; }
-    .container { grid-template-columns: 1fr; gap: 12px; }
-    .left-col, .right-col { gap: 12px; }
-    .card, .identity-card-wrap, .model-card, .audio-card { padding: 14px; border-radius: 12px; }
-    textarea.input-text { height: 90px; padding: 10px 12px; }
-    .history-card { min-height: 380px; }
-    .screen-footer { padding: 20px 16px; font-size: 11.5px; justify-content: center; text-align: center; }
-    .footer-right { display: none; }
-  }
+    #settings-sheet.open { transform: none; }
+    #settings-sheet::before { content: ""; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--surface-3); margin: 8px auto 4px; }
+    .scrim.dim-mobile { background: rgba(0,0,0,.4); }
+    .toast { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
+<div class="app">
 
-<!-- Corner Clock -->
-<div id="live-clock" class="screen-clock">--:--:--</div>
+  <header class="topbar">
+    <button class="model-pill" id="model-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-menu" title="Choose a model">
+      <span id="pill-logo"></span>
+      <span class="name" id="pill-name">Kitten Nano</span>
+      <svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="clear-btn" title="Clear conversation" aria-label="Clear conversation">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>
+    </button>
+    <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-sheet">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    </button>
+  </header>
 
-<main class="main-content">
-  <div class="container">
-    <!-- LEFT COLUMN -->
-    <div class="left-col">
-      
-      <!-- 1. Top Identity Card (Dropdown Selector) -->
-      <div class="identity-card-wrap" id="identity-card-wrap">
-        <div class="identity-card" id="identity-card-trigger" title="Click to switch model">
-          <div class="brand-group">
-            <div class="brand-logo-wrap">
-              <img id="brand-logo" class="brand-logo-img" src="" alt="Model Logo" />
-            </div>
-            <div class="brand-meta">
-              <h1 id="brand-model-title">Kitten TTS</h1>
-              <p id="brand-model-sub">15M Parameters · Nano 0.1</p>
-            </div>
-          </div>
-          
-          <div class="identity-right">
-            <div class="stats-badges">
-              <span class="stat-pill" id="brand-param-pill">15M</span>
-              <span class="stat-pill">24 kHz</span>
-              <span class="stat-pill">WASM</span>
-            </div>
-            <div class="identity-divider"></div>
-            <div class="dropdown-chevron-wrap">
-              <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 18px; height: 18px;">
-                <path d="M6 9l6 6 6-6"/>
-              </svg>
-            </div>
-          </div>
-        </div>
-
-        <!-- Dropdown Menu Drawer -->
-        <div class="identity-dropdown-drawer" id="identity-dropdown-drawer">
-          <!-- Populated dynamically via JS -->
-        </div>
-      </div>
-
-      <!-- 2. Model Engine Cache Card -->
-      <div class="model-card">
-        <div class="model-header">
-          <div>
-            <div class="model-info-title">Model Engine</div>
-            <div class="model-info-sub" id="model-engine-sub">kitten-tts-nano-0.1 (INT8)</div>
-          </div>
-          <div class="status-badge">
-            <div class="dot" id="status-dot"></div>
-            <span id="status-text">Checking cache…</span>
-          </div>
-        </div>
-
-        <!-- Live Download Monitor -->
-        <div class="download-progress" id="download-progress">
-          <div class="progress-info">
-            <span id="dp-label">Downloading model…</span>
-            <span id="dp-pct">0%</span>
-          </div>
-          <div class="progress-bar-bg">
-            <div class="progress-bar-fill" id="dp-fill"></div>
-          </div>
-        </div>
-
-        <div class="model-footer">
-          <span class="model-size-label" id="cache-size-label">Storage: Checking…</span>
-          <div id="model-footer-action">
-            <button class="btn-delete-cache" id="delete-cache-btn">Delete Cached Model</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. Synthesizer Card -->
-      <div class="card synth-card">
-        <div class="card-header" style="margin-bottom: 0;">
-          <h2 class="card-title">Synthesize Speech</h2>
-        </div>
-
-        <div class="field">
-          <div class="field-label">
-            <span>Input Prompt</span>
-            <span class="counter" id="char-counter">0 / 2000</span>
-          </div>
-          <textarea class="input-text" id="text-input" maxlength="2000" placeholder="Enter text to synthesize...">Welcome to the multi-model voice studio. This pipeline executes neural speech models entirely inside your browser using quantized WebAssembly.</textarea>
-        </div>
-
-        <div class="controls-row">
-          <div class="field">
-            <div class="field-label"><span>Voice Persona</span></div>
-            <select class="input-select" id="voice-select">
-              <option value="">Loading voices…</option>
-            </select>
-          </div>
-
-          <div class="field">
-            <div class="field-label">
-              <span>Speed</span>
-              <span class="counter" id="speed-val">1.00×</span>
-            </div>
-            <div class="slider-container">
-              <input type="range" id="speed-slider" min="0.5" max="2.0" step="0.05" value="1.0" />
-            </div>
-          </div>
-        </div>
-
-        <button class="btn-generate" id="generate-btn" disabled>Generate Speech</button>
-      </div>
+  <main class="thread" id="thread" aria-live="polite">
+    <div class="thread-inner" id="thread-inner">
+      <section class="hero" id="hero">
+        <div id="hero-logo"></div>
+        <h1 id="hero-hi">Hello there</h1>
+        <h2>What should I say?</h2>
+        <p id="hero-sub">Type anything below and hear it spoken. Everything runs privately on your device.</p>
+        <div class="suggest" id="suggest"></div>
+      </section>
     </div>
+  </main>
 
-    <!-- RIGHT COLUMN -->
-    <div class="right-col">
-      <!-- Minimalist Voice Waveform Player Card -->
-      <div class="card audio-card" id="audio-card">
-        <div class="custom-voice-player">
-          <button class="voice-play-btn" id="custom-play-btn" aria-label="Play/Pause">
-            <svg id="icon-play" viewBox="0 0 24 24"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86a1 1 0 0 0-1.5.86z"/></svg>
-            <svg id="icon-pause" viewBox="0 0 24 24" style="display:none;">
-              <rect x="6.5" y="5" width="3.5" height="14" rx="1.75" />
-              <rect x="14" y="5" width="3.5" height="14" rx="1.75" />
-            </svg>
+  <footer class="dock">
+    <div class="dock-inner">
+      <div class="status-card" id="status-card" hidden></div>
+      <div class="composer">
+        <textarea id="input" rows="1" maxlength="2000" placeholder="Type something to say…" aria-label="Text to speak"></textarea>
+        <div class="composer-row">
+          <button class="chip" id="voice-chip" title="Voice &amp; options">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4"/></svg>
+            <span id="voice-chip-label">Voice</span>
           </button>
-          
-          <div class="waveform-container" id="waveform-wrap">
-            <canvas id="waveform-canvas"></canvas>
-          </div>
-
-          <div class="voice-player-end">
-            <span class="voice-duration" id="audio-time">0:00</span>
-            <a class="voice-download" id="custom-download-btn" title="Download Audio">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
-            </a>
-          </div>
-          <audio id="player" style="display: none;"></audio>
-        </div>
-      </div>
-
-      <!-- History Card -->
-      <div class="card history-card">
-        <div class="card-header">
-          <h2 class="card-title">Generation History</h2>
-          <div class="history-header-info">
-            <span class="pill-count" id="history-count">0 items</span>
-            <button class="btn-clear-history" id="clear-history-btn">Clear All</button>
-          </div>
-        </div>
-
-        <div class="history-list" id="history-list">
-          <div class="history-empty">No generations yet. Create your first audio on the left.</div>
-        </div>
-      </div>
-    </div>
-
-  </div>
-</main>
-
-<footer class="screen-footer">
-  <div class="footer-left">
-    For web development and custom business automations &nbsp;<a href="https://www.instagram.com/talhaxcodes/" target="_blank" rel="noopener noreferrer">contact on Instagram</a>
-  </div>
-  <div class="footer-right">
-    <span>Follow on Instagram &nbsp;</span><a href="https://www.instagram.com/talhaxcodes/" target="_blank" rel="noopener noreferrer">@talhaxcodes</a>
-  </div>
-</footer>
-
-<!-- Embedded ONNX WASM Worker -->
-<script type="text/plain" id="worker-source">
-"use strict";
-importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/ort.min.js");
-
-ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/";
-ort.env.wasm.numThreads = 1;
-ort.env.wasm.simd = true;
-
-let session = null;
-let currentEngine = "kitten-tts";
-
-function reply(msg, transfer){
-  if (transfer) self.postMessage(msg, transfer);
-  else self.postMessage(msg);
-}
-
-self.onmessage = async function (e) {
-  const data = e.data || {};
-  const { type, id } = data;
-  try {
-    if (type === "init") {
-      currentEngine = data.engine || "kitten-tts";
-      session = await ort.InferenceSession.create(data.modelBuffer, {
-        executionProviders: ["wasm"],
-        graphOptimizationLevel: "all",
-      });
-      reply({ type: "init-done", id });
-    } else if (type === "infer") {
-      if (!session) throw new Error("Inference session is not initialized.");
-      const { inputIds, style, styleDim, speed } = data;
-      
-      const idsBig = new BigInt64Array(inputIds.length);
-      for (let i = 0; i < inputIds.length; i++) idsBig[i] = BigInt(inputIds[i]);
-
-      const inputTensor = new ort.Tensor("int64", idsBig, [1, inputIds.length]);
-      const styleTensor = new ort.Tensor("float32", new Float32Array(style), [1, styleDim]);
-      const speedTensor = new ort.Tensor("float32", new Float32Array([speed]), [1]);
-
-      const feeds = {};
-      const inputNames = session.inputNames;
-      
-      if (inputNames.includes("input_ids")) {
-        feeds["input_ids"] = inputTensor;
-      } else if (inputNames.includes("tokens")) {
-        feeds["tokens"] = inputTensor;
-      } else if (inputNames.length > 0) {
-        feeds[inputNames[0]] = inputTensor;
-      }
-
-      if (inputNames.includes("style")) {
-        feeds["style"] = styleTensor;
-      } else if (inputNames.includes("ref_s")) {
-        feeds["ref_s"] = styleTensor;
-      } else if (inputNames.length > 1) {
-        feeds[inputNames[1]] = styleTensor;
-      }
-
-      if (inputNames.includes("speed")) {
-        feeds["speed"] = speedTensor;
-      } else if (inputNames.length > 2) {
-        feeds[inputNames[2]] = speedTensor;
-      }
-
-      const outputs = await session.run(feeds);
-      const outName = session.outputNames[0];
-      const raw = outputs[outName].data;
-
-      let hasNaN = false;
-      for (let i = 0; i < raw.length; i++) {
-        if (Number.isNaN(raw[i])) { hasNaN = true; break; }
-      }
-
-      const trimmed = currentEngine === "kokoro-tts"
-        ? raw
-        : (raw.length > 24000 ? raw.subarray(0, raw.length - 5000) : raw);
-
-      const out = new Float32Array(trimmed);
-      reply({ type: "infer-done", id, audio: out.buffer, hasNaN }, [out.buffer]);
-    }
-  } catch (err) {
-    reply({ type: "error", id, error: (err && err.message) || String(err) });
-  }
-};
-</script>
-
-<script type="module">
-import { phonemize } from "https://cdn.jsdelivr.net/npm/phonemizer@1.2.1/+esm";
-
-const LOGO_KITTEN = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'><rect width='100' height='100' rx='22' fill='%230f172a'/><path d='M28 68V42L40 54L52 42V68' stroke='%23ffffff' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/><circle cx='70' cy='55' r='7' fill='%2310b981'/></svg>";
-const LOGO_KOKORO = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'><defs><linearGradient id='kg' x1='0' y1='0' x2='100' y2='100'><stop offset='0' stop-color='%239f1239'/><stop offset='1' stop-color='%23881337'/></linearGradient></defs><rect width='100' height='100' rx='22' fill='url(%23kg)'/><path d='M50 79C50 79 23 61 23 41C23 30 31.5 23 41 23C46.5 23 50 26.5 50 26.5C50 26.5 53.5 23 59 23C68.5 23 77 30 77 41C77 61 50 79 50 79Z' fill='%23ffffff'/><circle cx='50' cy='45' r='6' fill='%23f43f5e'/></svg>";
-const LOGO_POCKET = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'><defs><linearGradient id='pg' x1='0' y1='0' x2='100' y2='100'><stop offset='0' stop-color='%230d9488'/><stop offset='1' stop-color='%230f766e'/></linearGradient></defs><rect width='100' height='100' rx='22' fill='url(%23pg)'/><path d='M27 30H73V54C73 68 62.5 78 50 78C37.5 78 27 68 27 54V30Z' fill='%23ffffff'/><path d='M27 43H73' stroke='%230f766e' stroke-width='3.5'/><circle cx='50' cy='60' r='6' fill='%232dd4bf'/></svg>";
-
-const MODELS = {
-  "kitten-tts": {
-    id: "kitten-tts",
-    title: "Kitten TTS",
-    shortName: "Kitten TTS",
-    sub: "15M Parameters · Nano 0.1",
-    paramPill: "15M",
-    repo: "KittenML/kitten-tts-nano-0.1",
-    modelUrl: "https://huggingface.co/KittenML/kitten-tts-nano-0.1/resolve/main/kitten_tts_nano_v0_1.onnx",
-    voicesUrl: "https://huggingface.co/KittenML/kitten-tts-nano-0.1/resolve/main/voices.npz",
-    engineTag: "kitten-tts-nano-0.1 (INT8)",
-    sizeLabel: "~23.8 MB",
-    logoSrc: LOGO_KITTEN,
-    voicesType: "npz"
-  },
-  "kokoro-tts": {
-    id: "kokoro-tts",
-    title: "Kokoro TTS",
-    shortName: "Kokoro TTS",
-    sub: "82M Parameters · 28 Voices",
-    paramPill: "82M",
-    modelUrl: "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_quantized.onnx",
-    voicesBaseUrl: "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/voices/",
-    voicesList: [
-      "af_heart","af_alloy","af_aoede","af_bella","af_jessica","af_kore","af_nicole","af_nova","af_river","af_sarah","af_sky",
-      "am_adam","am_echo","am_eric","am_fenrir","am_liam","am_michael","am_onyx","am_puck","am_santa",
-      "bf_alice","bf_emma","bf_isabella","bf_lily",
-      "bm_daniel","bm_fable","bm_george","bm_lewis"
-    ],
-    engineTag: "kokoro-82m-v1.0 (INT8)",
-    sizeLabel: "~107 MB",
-    logoSrc: LOGO_KOKORO,
-    voicesType: "kokoro-bin"
-  },
-  "pocket-tts": {
-    id: "pocket-tts",
-    title: "Pocket TTS",
-    shortName: "Pocket TTS",
-    sub: "80M Parameters · Mini 0.1",
-    paramPill: "80M",
-    modelUrl: "https://huggingface.co/KittenML/kitten-tts-mini-0.1/resolve/main/kitten_tts_mini_v0_1.onnx",
-    voicesUrl: "https://huggingface.co/KittenML/kitten-tts-mini-0.1/resolve/main/voices.npz",
-    engineTag: "kitten-tts-mini-0.1 (WASM)",
-    sizeLabel: "~166.0 MB",
-    logoSrc: LOGO_POCKET,
-    voicesType: "npz"
-  }
-};
-
-const CACHE_NAME = "kitten-tts-nano-0.1-v1";
-const SAMPLE_RATE = 24000;
-const MAX_AUDIO_STORED = 6;
-
-const PAD = "$";
-const PUNCTUATION_SYMS = ';:,.!?¡¿—…"«»"" ';
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-const LETTERS_IPA = "ɑɐɒæɓʙβɔɕçɗɖðʤəɘɚɛɜɝɞɟʄɡɠɢʛɦɧħɥʜɨɪʝɭɬɫɮʟɱɯɰŋɳɲɴøɵɸθœɶʘɹɺɾɻʀʁɽʂʃʈʧʉʊʋⱱʌɣɤʍχʎʏʑʐʒʔʡʕʢǀǁǂǃˈˌːˑʼʴʰʱʲʷˠˤ˞↓↑→↗↘'̩'ᵻ";
-const SYMBOLS = [PAD, ...PUNCTUATION_SYMS, ...LETTERS, ...LETTERS_IPA];
-const CHAR_TO_ID = Object.create(null);
-SYMBOLS.forEach((s, i) => { CHAR_TO_ID[s] = i; });
-
-const KOKORO_VOCAB = {
-  ";": 1, ":": 2, ",": 3, ".": 4, "!": 5, "?": 6, "—": 9, "…": 10, "\"": 11, "(": 12, ")": 13,
-  "\u201C": 14, "\u201D": 15, " ": 16, "\u0303": 17, "ʣ": 18, "ʥ": 19, "ʦ": 20, "ʨ": 21, "ᵝ": 22, "\uAB67": 23,
-  "A": 24, "I": 25, "O": 31, "Q": 33, "S": 35, "T": 36, "W": 39, "Y": 41, "ᵊ": 42,
-  "a": 43, "b": 44, "c": 45, "d": 46, "e": 47, "f": 48, "h": 50, "i": 51, "j": 52, "k": 53, "l": 54,
-  "m": 55, "n": 56, "o": 57, "p": 58, "q": 59, "r": 60, "s": 61, "t": 62, "u": 63, "v": 64, "w": 65,
-  "x": 66, "y": 67, "z": 68, "ɑ": 69, "ɐ": 70, "ɒ": 71, "æ": 72, "β": 75, "ɔ": 76, "ɕ": 77, "ç": 78,
-  "ɖ": 80, "ð": 81, "ʤ": 82, "ə": 83, "ɚ": 85, "ɛ": 86, "ɜ": 87, "ɟ": 90, "ɡ": 92, "ɥ": 99, "ɨ": 101,
-  "ɪ": 102, "ʝ": 103, "ɯ": 110, "ɰ": 111, "ŋ": 112, "ɳ": 113, "ɲ": 114, "ɴ": 115, "ø": 116, "ɸ": 118,
-  "θ": 119, "œ": 120, "ɹ": 123, "ɾ": 125, "ɻ": 126, "ʁ": 128, "ɽ": 129, "ʂ": 130, "ʃ": 131, "ʈ": 132,
-  "ʧ": 133, "ʊ": 135, "ʋ": 136, "ʌ": 138, "ɣ": 139, "ɤ": 140, "χ": 142, "ʎ": 143, "ʒ": 147, "ʔ": 148,
-  "ˈ": 156, "ˌ": 157, "ː": 158, "ʰ": 162, "ʲ": 164, "↓": 169, "→": 171, "↗": 172, "↘": 173, "ᵻ": 177
-};
-
-function tokenizeForKokoro(cleanedPhonemeText) {
-  const ids = [0];
-  for (const ch of cleanedPhonemeText) {
-    const id = KOKORO_VOCAB[ch];
-    if (id !== undefined) ids.push(id);
-  }
-  ids.push(0);
-  return ids.slice(0, 510);
-}
-
-function kokoroLangForVoice(voiceKey) {
-  return voiceKey && voiceKey.startsWith("b") ? "en-gb" : "en-us";
-}
-
-const PUNCT_CLUSTER_RE = /(\s*[;:,.!?¡¿—…"«»""()[\]{}]+\s*)+/g;
-const TOKEN_RE = /[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]/gu;
-
-const el = (id) => document.getElementById(id);
-const identityCardWrap = el("identity-card-wrap");
-const identityCardTrigger = el("identity-card-trigger");
-const identityDropdownDrawer = el("identity-dropdown-drawer");
-const brandLogo = el("brand-logo");
-const brandModelTitle = el("brand-model-title");
-const brandModelSub = el("brand-model-sub");
-const brandParamPill = el("brand-param-pill");
-
-const modelEngineSub = el("model-engine-sub");
-const statusDot = el("status-dot");
-const statusText = el("status-text");
-const cacheSizeLabel = el("cache-size-label");
-const modelFooterAction = el("model-footer-action");
-const dpCard = el("download-progress");
-const dpLabel = el("dp-label");
-const dpPct = el("dp-pct");
-const dpFill = el("dp-fill");
-
-const textInput = el("text-input");
-const charCounter = el("char-counter");
-const voiceSelect = el("voice-select");
-const speedSlider = el("speed-slider");
-const speedVal = el("speed-val");
-const generateBtn = el("generate-btn");
-
-const historyList = el("history-list");
-const historyCount = el("history-count");
-const clearHistoryBtn = el("clear-history-btn");
-const liveClock = el("live-clock");
-
-const audioCard = el("audio-card");
-const player = el("player");
-const playBtn = el("custom-play-btn");
-const iconPlay = el("icon-play");
-const iconPause = el("icon-pause");
-const waveformWrap = el("waveform-wrap");
-const waveformCanvas = el("waveform-canvas");
-const audioTime = el("audio-time");
-const customDownloadBtn = el("custom-download-btn");
-
-let currentPeaks = [];
-let animFrameId = null;
-
-const state = {
-  currentModelId: "kitten-tts",
-  modelReady: false,
-  isDownloading: false,
-  isGenerating: false,
-  cachedModels: new Set(),
-  voices: null,
-  worker: null,
-  workerReqId: 0,
-  workerPending: new Map(),
-  history: []
-};
-
-function updateLiveClock() {
-  const now = new Date();
-  liveClock.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-setInterval(updateLiveClock, 1000);
-updateLiveClock();
-
-function formatTime(seconds) {
-  if (isNaN(seconds) || !isFinite(seconds)) return "0:00";
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
-}
-
-function computePeaks(samples, numBars = 48) {
-  if (!samples || samples.length === 0) {
-    return Array.from({ length: numBars }, (_, i) => Math.abs(Math.sin(i * 0.28)) * 0.6 + 0.2);
-  }
-  const step = Math.floor(samples.length / numBars);
-  const peaks = [];
-  for (let i = 0; i < numBars; i++) {
-    let sum = 0;
-    const start = i * step;
-    const end = Math.min(start + step, samples.length);
-    for (let j = start; j < end; j++) {
-      sum += Math.abs(samples[j]);
-    }
-    const avg = sum / (end - start || 1);
-    peaks.push(Math.max(0.12, Math.min(1.0, avg * 3.8)));
-  }
-  return peaks;
-}
-
-function drawWaveform() {
-  if (!waveformCanvas) return;
-  const ctx = waveformCanvas.getContext("2d");
-  const dpr = window.devicePixelRatio || 1;
-  const w = waveformCanvas.clientWidth || 280;
-  const h = waveformCanvas.clientHeight || 36;
-  
-  if (waveformCanvas.width !== Math.round(w * dpr) || waveformCanvas.height !== Math.round(h * dpr)) {
-    waveformCanvas.width = Math.round(w * dpr);
-    waveformCanvas.height = Math.round(h * dpr);
-  }
-
-  ctx.save();
-  ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, w, h);
-
-  const numBars = currentPeaks.length || 48;
-  const barWidth = 3;
-  const gap = Math.max(1.5, (w - (numBars * barWidth)) / (numBars - 1));
-
-  const duration = player.duration || 1;
-  const progress = Math.max(0, Math.min(1, player.currentTime / duration));
-  const currentX = progress * w;
-
-  for (let i = 0; i < numBars; i++) {
-    const x = i * (barWidth + gap);
-    const val = currentPeaks[i] !== undefined ? currentPeaks[i] : 0.3;
-    const barHeight = Math.max(4, val * (h - 6));
-    const y = (h - barHeight) / 2;
-
-    const isPlayed = (x + barWidth / 2) <= currentX;
-    ctx.fillStyle = isPlayed ? '#0f172a' : '#cbd5e1';
-
-    ctx.beginPath();
-    if (ctx.roundRect) {
-      ctx.roundRect(x, y, barWidth, barHeight, 2);
-    } else {
-      ctx.rect(x, y, barWidth, barHeight);
-    }
-    ctx.fill();
-  }
-
-  ctx.restore();
-}
-
-function renderLoop() {
-  drawWaveform();
-  audioTime.textContent = formatTime(player.duration ? player.duration - player.currentTime : 0);
-  if (!player.paused && !player.ended) {
-    animFrameId = requestAnimationFrame(renderLoop);
-  }
-}
-
-playBtn.addEventListener('click', () => {
-  if (player.paused) player.play();
-  else player.pause();
-});
-
-player.addEventListener('play', () => {
-  iconPlay.style.display = 'none';
-  iconPause.style.display = 'block';
-  cancelAnimationFrame(animFrameId);
-  animFrameId = requestAnimationFrame(renderLoop);
-});
-
-player.addEventListener('pause', () => {
-  iconPlay.style.display = 'block';
-  iconPause.style.display = 'none';
-  cancelAnimationFrame(animFrameId);
-  drawWaveform();
-});
-
-player.addEventListener('ended', () => {
-  iconPlay.style.display = 'block';
-  iconPause.style.display = 'none';
-  cancelAnimationFrame(animFrameId);
-  player.currentTime = 0;
-  drawWaveform();
-  audioTime.textContent = formatTime(player.duration || 0);
-});
-
-player.addEventListener('loadedmetadata', () => {
-  audioTime.textContent = formatTime(player.duration || 0);
-  drawWaveform();
-});
-
-waveformWrap.addEventListener('click', (e) => {
-  if (!player.duration) return;
-  const rect = waveformWrap.getBoundingClientRect();
-  const clickX = e.clientX - rect.left;
-  const pct = Math.max(0, Math.min(1, clickX / rect.width));
-  player.currentTime = pct * player.duration;
-  drawWaveform();
-  audioTime.textContent = formatTime(player.duration - player.currentTime);
-});
-
-window.addEventListener('resize', drawWaveform);
-
-async function loadAudioToPlayer(url, id, rawSamples = null) {
-  if (rawSamples) {
-    currentPeaks = computePeaks(rawSamples, 48);
-  } else {
-    try {
-      const response = await fetch(url);
-      const arrayBuf = await response.arrayBuffer();
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const decoded = await audioCtx.decodeAudioData(arrayBuf);
-      currentPeaks = computePeaks(decoded.getChannelData(0), 48);
-    } catch {
-      currentPeaks = computePeaks(null, 48);
-    }
-  }
-
-  player.src = url;
-  customDownloadBtn.href = url;
-  customDownloadBtn.download = `${state.currentModelId}-${id}.wav`;
-  audioCard.classList.add("show");
-  drawWaveform();
-  player.play();
-}
-
-const DB_NAME = "voice_studio_history_db";
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("history", { keyPath: "id" });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function saveHistoryItem(item) {
-  const db = await openDB();
-  if (state.history.length >= MAX_AUDIO_STORED) {
-    for (let i = MAX_AUDIO_STORED - 1; i < state.history.length; i++) {
-      if (state.history[i].audioBlob) {
-        state.history[i].audioBlob = null;
-        state.history[i].audioPurged = true;
-        const tx = db.transaction("history", "readwrite");
-        tx.objectStore("history").put(state.history[i]);
-      }
-    }
-  }
-
-  state.history.unshift(item);
-  const tx = db.transaction("history", "readwrite");
-  tx.objectStore("history").put(item);
-  renderHistory();
-}
-
-async function loadHistory() {
-  try {
-    const db = await openDB();
-    const tx = db.transaction("history", "readonly");
-    const req = tx.objectStore("history").getAll();
-    req.onsuccess = () => {
-      state.history = (req.result || []).sort((a, b) => b.timestamp - a.timestamp);
-      renderHistory();
-    };
-  } catch (e) {
-    console.warn("Could not load history:", e);
-  }
-}
-
-async function deleteHistoryItem(id) {
-  const db = await openDB();
-  const tx = db.transaction("history", "readwrite");
-  tx.objectStore("history").delete(id);
-  state.history = state.history.filter(h => h.id !== id);
-  renderHistory();
-}
-
-async function clearAllHistory() {
-  const db = await openDB();
-  const tx = db.transaction("history", "readwrite");
-  tx.objectStore("history").clear();
-  state.history = [];
-  renderHistory();
-  audioCard.classList.remove("show");
-  player.pause();
-  player.src = "";
-}
-
-function renderHistory() {
-  historyCount.textContent = `${state.history.length} items`;
-  if (!state.history.length) {
-    historyList.innerHTML = '<div class="history-empty">No generations yet. Create your first audio on the left.</div>';
-    return;
-  }
-
-  historyList.innerHTML = "";
-  state.history.forEach(item => {
-    const div = document.createElement("div");
-    div.className = "history-item";
-
-    const hasAudio = !!item.audioBlob;
-    let audioUrl = hasAudio ? URL.createObjectURL(item.audioBlob) : null;
-
-    div.innerHTML = `
-      <div class="history-text">${escapeHtml(item.text)}</div>
-      <div class="history-meta">
-        <div class="history-tags">
-          <span class="tag model-tag">${escapeHtml(item.modelName || 'TTS')}</span>
-          <span class="tag">${escapeHtml(item.voice)}</span>
-          <span class="tag">${item.speed}x</span>
-          ${item.audioPurged ? '<span class="tag purged">Audio pruned</span>' : ''}
-        </div>
-        <div class="history-actions">
-          ${hasAudio ? `
-            <button class="btn-icon play-btn" title="Play">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-            </button>
-            <a class="btn-icon" href="${audioUrl}" download="${item.id}.wav" title="Download">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
-            </a>
-          ` : ''}
-          <button class="btn-icon delete" data-id="${item.id}" title="Delete">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+          <span class="counter" id="counter"></span>
+          <button class="send" id="send" disabled aria-label="Generate speech" title="Generate speech">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           </button>
         </div>
       </div>
-    `;
+      <p class="fine">Runs entirely in your browser<span class="long"> — nothing is uploaded</span> · Built by <a href="https://www.instagram.com/talhaxcodes/" target="_blank" rel="noopener noreferrer">@talhaxcodes</a></p>
+    </div>
+  </footer>
 
-    if (hasAudio) {
-      div.querySelector(".play-btn").addEventListener("click", () => {
-        loadAudioToPlayer(audioUrl, item.id, null);
-      });
-    }
+  <div class="scrim" id="scrim" hidden></div>
 
-    div.querySelector(".delete").addEventListener("click", (e) => {
-      const id = e.currentTarget.getAttribute("data-id");
-      deleteHistoryItem(id);
-    });
+  <div class="menu" id="model-menu" role="listbox" aria-label="Models"></div>
+  <div class="menu" id="settings-sheet" role="dialog" aria-label="Settings"></div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
 
-    historyList.appendChild(div);
-  });
-}
-
-function escapeHtml(text) {
-  const d = document.createElement('div');
-  d.textContent = text;
-  return d.innerHTML;
-}
-
-async function unzip(arrayBuffer) {
-  const bytes = new Uint8Array(arrayBuffer);
-  const view = new DataView(arrayBuffer);
-  let eocd = -1;
-  for (let i = bytes.length - 22; i >= 0; i--) {
-    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  }
-  if (eocd === -1) throw new Error("Invalid ZIP.");
-
-  const totalEntries = view.getUint16(eocd + 10, true);
-  const cdOffset = view.getUint32(eocd + 16, true);
-  const entries = [];
-  let cursor = cdOffset;
-  for (let i = 0; i < totalEntries; i++) {
-    if (view.getUint32(cursor, true) !== 0x02014b50) break;
-    const compressionMethod = view.getUint16(cursor + 10, true);
-    const compressedSize = view.getUint32(cursor + 20, true);
-    const uncompressedSize = view.getUint32(cursor + 24, true);
-    const nameLen = view.getUint16(cursor + 28, true);
-    const extraLen = view.getUint16(cursor + 30, true);
-    const commentLen = view.getUint16(cursor + 32, true);
-    const localHeaderOffset = view.getUint32(cursor + 42, true);
-    const fileName = new TextDecoder().decode(bytes.slice(cursor + 46, cursor + 46 + nameLen));
-    entries.push({ fileName, compressionMethod, compressedSize, uncompressedSize, localHeaderOffset });
-    cursor += 46 + nameLen + extraLen + commentLen;
-  }
-
-  const files = new Map();
-  for (const entry of entries) {
-    const lh = entry.localHeaderOffset;
-    const lNameLen = view.getUint16(lh + 26, true);
-    const lExtraLen = view.getUint16(lh + 28, true);
-    const dataStart = lh + 30 + lNameLen + lExtraLen;
-    let data;
-    if (entry.compressionMethod === 0) {
-      data = bytes.slice(dataStart, dataStart + entry.uncompressedSize);
-    } else if (entry.compressionMethod === 8) {
-      const compressed = bytes.slice(dataStart, dataStart + entry.compressedSize);
-      const ds = new DecompressionStream("deflate-raw");
-      const writer = ds.writable.getWriter();
-      writer.write(compressed);
-      writer.close();
-      const reader = ds.readable.getReader();
-      const parts = [];
-      let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        parts.push(value);
-        total += value.length;
-      }
-      data = new Uint8Array(total);
-      let off = 0;
-      for (const p of parts) { data.set(p, off); off += p.length; }
-    }
-    files.set(entry.fileName, data);
-  }
-  return files;
-}
-
-function parseNpy(bytes) {
-  const majorVersion = bytes[6];
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let headerLen = majorVersion === 1 ? view.getUint16(8, true) : view.getUint32(8, true);
-  let headerStart = majorVersion === 1 ? 10 : 12;
-  const headerStr = new TextDecoder().decode(bytes.slice(headerStart, headerStart + headerLen));
-  const shapeMatch = headerStr.match(/'shape'\s*:\s*\(([^)]*)\)/);
-  const shape = shapeMatch ? shapeMatch[1].split(",").map((s) => parseInt(s.trim(), 10)).filter((n) => !Number.isNaN(n)) : [];
-  const raw = bytes.slice(headerStart + headerLen);
-  const buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
-  return { data: new Float32Array(buf), shape };
-}
-
-async function loadVoices(buf) {
-  const files = await unzip(buf);
-  const voices = {};
-  for (const [name, bytes] of files) {
-    if (!name.endsWith(".npy")) continue;
-    const voiceName = name.replace(/\.npy$/, "");
-    const { data, shape } = parseNpy(bytes);
-    voices[voiceName] = { data, shape: [shape[0] || 1, shape[1] || data.length] };
-  }
-  return voices;
-}
-
-function updateVoiceDropdown() {
-  const keys = Object.keys(state.voices || {});
-  if (!keys.length) {
-    voiceSelect.innerHTML = '<option value="">No voices available</option>';
-    return;
-  }
-
-  const KOKORO_VOICE_NAMES = {
-    "af_heart": "Heart — US Female (High Quality)",
-    "af_alloy": "Alloy — US Female",
-    "af_aoede": "Aoede — US Female",
-    "af_bella": "Bella — US Female",
-    "af_jessica": "Jessica — US Female",
-    "af_kore": "Kore — US Female",
-    "af_nicole": "Nicole — US Female",
-    "af_nova": "Nova — US Female",
-    "af_river": "River — US Female",
-    "af_sarah": "Sarah — US Female",
-    "af_sky": "Sky — US Female",
-    "am_adam": "Adam — US Male",
-    "am_echo": "Echo — US Male",
-    "am_eric": "Eric — US Male",
-    "am_fenrir": "Fenrir — US Male",
-    "am_liam": "Liam — US Male",
-    "am_michael": "Michael — US Male",
-    "am_onyx": "Onyx — US Male",
-    "am_puck": "Puck — US Male",
-    "am_santa": "Santa — US Male",
-    "bf_alice": "Alice — UK Female",
-    "bf_emma": "Emma — UK Female",
-    "bf_isabella": "Isabella — UK Female",
-    "bf_lily": "Lily — UK Female",
-    "bm_daniel": "Daniel — UK Male",
-    "bm_fable": "Fable — UK Male",
-    "bm_george": "George — UK Male",
-    "bm_lewis": "Lewis — UK Male"
-  };
-
-  voiceSelect.innerHTML = "";
-  keys.sort().forEach((k) => {
-    const opt = document.createElement("option");
-    opt.value = k;
-    let label = k;
-    if (KOKORO_VOICE_NAMES[k]) {
-      label = KOKORO_VOICE_NAMES[k];
-    } else if (k.startsWith("expr-voice-")) {
-      const parts = k.split("-");
-      const num = parts[2];
-      const gender = parts[3] === "m" ? "Male" : "Female";
-      label = `Voice ${num} — ${gender}`;
-    }
-    opt.textContent = label;
-    voiceSelect.appendChild(opt);
-  });
-
-  if (keys.includes("af_heart")) {
-    voiceSelect.value = "af_heart";
-  } else if (keys.includes("expr-voice-5-m")) {
-    voiceSelect.value = "expr-voice-5-m";
-  } else if (keys.length > 0) {
-    voiceSelect.selectedIndex = 0;
-  }
-}
-
-function tokenizeToInputIds(cleanedPhonemeText) {
-  const ids = [];
-  for (const ch of cleanedPhonemeText) {
-    const id = CHAR_TO_ID[ch];
-    if (id !== undefined) ids.push(id);
-  }
-  ids.unshift(0);
-  ids.push(10);
-  ids.push(0);
-  return ids;
-}
-
-async function phonemizeWithPunctuation(text, lang = "en-us") {
-  const segments = [];
-  let last = 0;
-  for (const m of text.matchAll(PUNCT_CLUSTER_RE)) {
-    if (last < m.index) segments.push({ punct: false, text: text.slice(last, m.index) });
-    segments.push({ punct: true, text: m[0] });
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) segments.push({ punct: false, text: text.slice(last) });
-
-  const parts = await Promise.all(segments.map(async (seg) => {
-    if (seg.punct || !seg.text.trim()) return seg.text;
-    try {
-      const phones = await phonemize(seg.text, lang);
-      return Array.isArray(phones) ? phones.join(" ") : String(phones);
-    } catch {
-      return seg.text;
-    }
-  }));
-
-  const phonemeString = parts.join("");
-  const cleaned = (phonemeString.match(TOKEN_RE) || []).join(" ");
-  return { cleaned };
-}
-
-function chunkText(text) {
-  const sentences = text.match(/[^.!?]*[.!?]+|[^.!?]+$/g) || [text];
-  const chunks = [];
-  for (let s of sentences) {
-    s = s.trim();
-    if (!s) continue;
-    chunks.push(".!?,;:".includes(s[s.length - 1]) ? s : s + ".");
-  }
-  return chunks.length ? chunks : [text];
-}
-
-async function getCachedBuffer(url) {
-  if (!("caches" in window) || !url) return null;
-  try {
-    const cache = await caches.open(CACHE_NAME);
-    const res = await cache.match(url);
-    return res ? await res.arrayBuffer() : null;
-  } catch { return null; }
-}
-
-async function putInCache(url, arrayBuffer) {
-  if (!("caches" in window) || !url) return;
-  try {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.put(url, new Response(arrayBuffer.slice(0)));
-  } catch {}
-}
-
-async function checkAllCaches() {
-  if (!("caches" in window)) return;
-  const cache = await caches.open(CACHE_NAME);
-  for (const key of Object.keys(MODELS)) {
-    const cfg = MODELS[key];
-    const hasModel = await cache.match(cfg.modelUrl);
-    if (cfg.voicesType === "kokoro-bin") {
-      const hasPrimaryVoice = await cache.match(`${cfg.voicesBaseUrl}af_heart.bin`);
-      if (hasModel && hasPrimaryVoice) {
-        state.cachedModels.add(key);
-      } else {
-        state.cachedModels.delete(key);
-      }
-    } else {
-      const hasVoices = await cache.match(cfg.voicesUrl);
-      if (hasModel && hasVoices) {
-        state.cachedModels.add(key);
-      } else {
-        state.cachedModels.delete(key);
-      }
-    }
-  }
-  renderDropdownList();
-}
-
-async function fetchWithProgress(url, onProgress) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Network error (${response.status}): ${url}`);
-  const total = parseInt(response.headers.get("content-length") || "0", 10);
-  const reader = response.body.getReader();
-  const chunks = [];
-  let loaded = 0;
-
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    loaded += value.length;
-    if (total > 0) onProgress(Math.round((loaded / total) * 100));
-  }
-
-  const merged = new Uint8Array(loaded);
-  let offset = 0;
-  for (const c of chunks) { merged.set(c, offset); offset += c.length; }
-  return merged.buffer;
-}
-
-function createWorker() {
-  if (state.worker) state.worker.terminate();
-  const src = document.getElementById("worker-source").textContent;
-  const blob = new Blob([src], { type: "application/javascript" });
-  const worker = new Worker(URL.createObjectURL(blob));
-  worker.onmessage = (e) => {
-    const pending = state.workerPending.get(e.data.id);
-    if (!pending) return;
-    state.workerPending.delete(e.data.id);
-    if (e.data.type === "error") pending.reject(new Error(e.data.error));
-    else pending.resolve(e.data);
-  };
-  return worker;
-}
-
-function callWorker(type, payload, transfer) {
-  return new Promise((resolve, reject) => {
-    const id = ++state.workerReqId;
-    state.workerPending.set(id, { resolve, reject });
-    state.worker.postMessage({ type, id, ...payload }, transfer || []);
-  });
-}
-
-function encodeWav(float32Audio, sampleRate) {
-  const buf = new ArrayBuffer(44 + float32Audio.length * 2);
-  const view = new DataView(buf);
-  const writeStr = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
-  writeStr(0, "RIFF");
-  view.setUint32(4, 36 + float32Audio.length * 2, true);
-  writeStr(8, "WAVE");
-  writeStr(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, "data");
-  view.setUint32(40, float32Audio.length * 2, true);
-
-  let offset = 44;
-  for (let i = 0; i < float32Audio.length; i++) {
-    let s = Math.max(-1, Math.min(1, float32Audio[i] || 0));
-    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-    offset += 2;
-  }
-  return new Blob([buf], { type: "audio/wav" });
-}
-
-function renderDropdownList() {
-  identityDropdownDrawer.innerHTML = "";
-  Object.values(MODELS).forEach((m) => {
-    const isCurrent = m.id === state.currentModelId;
-    const isCached = state.cachedModels.has(m.id);
-
-    const row = document.createElement("div");
-    row.className = `model-option-row ${isCurrent ? 'active' : ''}`;
-    
-    let tagHtml = "";
-    if (isCurrent) {
-      tagHtml = '<span class="opt-status-tag active">Active</span>';
-    } else if (isCached) {
-      tagHtml = '<span class="opt-status-tag downloaded">Downloaded</span>';
-    } else {
-      tagHtml = '<span class="opt-status-tag">Not Cached</span>';
-    }
-
-    row.innerHTML = `
-      <div class="opt-left">
-        <div class="opt-icon-mini"><img src="${m.logoSrc}" alt="" /></div>
-        <div class="opt-meta">
-          <div class="opt-title">${m.title}</div>
-          <div class="opt-desc">${m.sub}</div>
-        </div>
-      </div>
-      ${tagHtml}
-    `;
-
-    row.addEventListener("click", (e) => {
-      e.stopPropagation();
-      selectModel(m.id);
-      toggleDropdown(false);
-    });
-
-    identityDropdownDrawer.appendChild(row);
-  });
-}
-
-function toggleDropdown(force) {
-  const isCurrentlyOpen = identityDropdownDrawer.classList.contains("open");
-  const next = force !== undefined ? force : !isCurrentlyOpen;
-  if (next) {
-    identityDropdownDrawer.classList.add("open");
-    identityCardWrap.classList.add("open");
-  } else {
-    identityDropdownDrawer.classList.remove("open");
-    identityCardWrap.classList.remove("open");
-  }
-}
-
-identityCardTrigger.addEventListener("click", () => toggleDropdown());
-document.addEventListener("click", (e) => {
-  if (!identityCardWrap.contains(e.target)) toggleDropdown(false);
-});
-
-async function selectModel(modelId) {
-  if (state.isDownloading || state.isGenerating) return;
-  state.currentModelId = modelId;
-  const cfg = MODELS[modelId];
-
-  brandModelTitle.textContent = cfg.title;
-  brandModelSub.textContent = cfg.sub;
-  brandParamPill.textContent = cfg.paramPill;
-  brandLogo.src = cfg.logoSrc;
-
-  modelEngineSub.textContent = cfg.engineTag;
-
-  renderDropdownList();
-
-  const isCached = state.cachedModels.has(modelId);
-  if (isCached) {
-    await initLoadedModel();
-  } else {
-    setUncachedUI();
-  }
-}
-
-function setUncachedUI() {
-  state.modelReady = false;
-  generateBtn.disabled = true;
-  statusDot.className = "dot idle";
-  statusText.textContent = "Not Downloaded";
-  cacheSizeLabel.textContent = "Storage: Uncached";
-
-  modelFooterAction.innerHTML = `
-    <button class="btn-action-primary" id="download-model-btn">Download Model (${MODELS[state.currentModelId].sizeLabel})</button>
-  `;
-  el("download-model-btn").addEventListener("click", downloadCurrentModel);
-}
-
-async function initLoadedModel() {
-  state.modelReady = false;
-  generateBtn.disabled = true;
-  statusDot.className = "dot busy";
-  statusText.textContent = "Loading engine…";
-  cacheSizeLabel.textContent = `Storage: Cached (${MODELS[state.currentModelId].sizeLabel})`;
-
-  modelFooterAction.innerHTML = `
-    <button class="btn-delete-cache" id="delete-cache-btn">Delete Cached Model</button>
-  `;
-  el("delete-cache-btn").addEventListener("click", deleteCurrentCache);
-
-  try {
-    const cfg = MODELS[state.currentModelId];
-    const modelBuf = await getCachedBuffer(cfg.modelUrl);
-
-    if (!modelBuf) {
-      setUncachedUI();
-      return;
-    }
-
-    if (cfg.voicesType === "kokoro-bin") {
-      const voices = {};
-      for (const vName of cfg.voicesList) {
-        const vUrl = `${cfg.voicesBaseUrl}${vName}.bin`;
-        let vBuf = await getCachedBuffer(vUrl);
-        if (!vBuf) {
-          const r = await fetch(vUrl);
-          if (r.ok) {
-            vBuf = await r.arrayBuffer();
-            await putInCache(vUrl, vBuf);
-          }
-        }
-        if (vBuf) {
-          voices[vName] = { data: new Float32Array(vBuf), shape: [510, 256] };
-        }
-      }
-      state.voices = voices;
-    } else {
-      const voicesBuf = await getCachedBuffer(cfg.voicesUrl);
-      if (!voicesBuf) {
-        setUncachedUI();
-        return;
-      }
-      state.voices = await loadVoices(voicesBuf);
-    }
-
-    updateVoiceDropdown();
-
-    state.worker = createWorker();
-    const forWorker = modelBuf.slice(0);
-    await callWorker("init", { modelBuffer: forWorker, engine: state.currentModelId }, [forWorker]);
-
-    state.modelReady = true;
-    statusDot.className = "dot ready";
-    statusText.textContent = "Ready";
-    generateBtn.disabled = false;
-  } catch (err) {
-    console.error(err);
-    statusDot.className = "dot error";
-    statusText.textContent = "Load Failed";
-  }
-}
-
-async function downloadCurrentModel() {
-  if (state.isDownloading) return;
-  state.isDownloading = true;
-  state.modelReady = false;
-  generateBtn.disabled = true;
-
-  const cfg = MODELS[state.currentModelId];
-
-  statusDot.className = "dot busy";
-  statusText.textContent = "Downloading…";
-  dpCard.style.display = "block";
-  dpLabel.textContent = `Downloading ${cfg.title} (${cfg.sizeLabel})…`;
-  dpPct.textContent = "0%";
-  dpFill.style.width = "0%";
-
-  try {
-    if (cfg.voicesType === "kokoro-bin") {
-      const totalVoices = cfg.voicesList.length;
-      for (let i = 0; i < totalVoices; i++) {
-        const vName = cfg.voicesList[i];
-        const vUrl = `${cfg.voicesBaseUrl}${vName}.bin`;
-        let vBuf = await getCachedBuffer(vUrl);
-        if (!vBuf) {
-          const r = await fetch(vUrl);
-          if (!r.ok) throw new Error(`Failed downloading voice ${vName}`);
-          vBuf = await r.arrayBuffer();
-          await putInCache(vUrl, vBuf);
-        }
-        const pct = Math.round(((i + 1) / totalVoices) * 20);
-        dpPct.textContent = `${pct}%`;
-        dpFill.style.width = `${pct}%`;
-        dpLabel.textContent = `Downloading voices (${i + 1}/${totalVoices})…`;
-      }
-    } else {
-      let voicesBuf = await getCachedBuffer(cfg.voicesUrl);
-      if (!voicesBuf) {
-        voicesBuf = await fetch(cfg.voicesUrl).then((r) => {
-          if (!r.ok) throw new Error("Failed downloading voice package.");
-          return r.arrayBuffer();
-        });
-        await putInCache(cfg.voicesUrl, voicesBuf);
-      }
-      dpPct.textContent = "15%";
-      dpFill.style.width = "15%";
-    }
-
-    dpLabel.textContent = `Downloading model weights (${cfg.sizeLabel})…`;
-    let modelBuf = await fetchWithProgress(cfg.modelUrl, (pct) => {
-      const overall = cfg.voicesType === "kokoro-bin" ? 20 + Math.round(pct * 0.8) : 15 + Math.round(pct * 0.85);
-      dpPct.textContent = `${overall}%`;
-      dpFill.style.width = `${overall}%`;
-    });
-    await putInCache(cfg.modelUrl, modelBuf);
-
-    dpCard.style.display = "none";
-    state.cachedModels.add(state.currentModelId);
-    state.isDownloading = false;
-
-    renderDropdownList();
-    await initLoadedModel();
-  } catch (err) {
-    state.isDownloading = false;
-    dpCard.style.display = "none";
-    statusDot.className = "dot error";
-    statusText.textContent = "Download Error";
-    console.error("Download failed:", err);
-    alert(`Download failed: ${err.message}`);
-    setUncachedUI();
-  }
-}
-
-async function deleteCurrentCache() {
-  if (!("caches" in window)) return;
-  const cfg = MODELS[state.currentModelId];
-  const cache = await caches.open(CACHE_NAME);
-  await cache.delete(cfg.modelUrl);
-
-  if (cfg.voicesType === "kokoro-bin") {
-    for (const vName of cfg.voicesList) {
-      await cache.delete(`${cfg.voicesBaseUrl}${vName}.bin`);
-    }
-  } else if (cfg.voicesUrl) {
-    await cache.delete(cfg.voicesUrl);
-  }
-
-  state.cachedModels.delete(state.currentModelId);
-  renderDropdownList();
-  setUncachedUI();
-}
-
-async function synthesize() {
-  const text = textInput.value.trim();
-  if (!text || state.isGenerating || !state.modelReady) return;
-
-  state.isGenerating = true;
-  generateBtn.disabled = true;
-  generateBtn.textContent = "Synthesizing…";
-  statusDot.className = "dot busy";
-
-  try {
-    const isKokoro = state.currentModelId === "kokoro-tts";
-    const voice = voiceSelect.value;
-    const speed = parseFloat(speedSlider.value);
-    const voiceData = state.voices[voice];
-    if (!voiceData) throw new Error("Selected voice embedding is missing.");
-    
-    const styleDim = voiceData.shape[1] || 256;
-    const chunks = chunkText(text);
-    const audioParts = [];
-    const lang = isKokoro ? kokoroLangForVoice(voice) : "en-us";
-
-    for (const chunk of chunks) {
-      const { cleaned } = await phonemizeWithPunctuation(chunk, lang);
-      const inputIds = isKokoro ? tokenizeForKokoro(cleaned) : tokenizeToInputIds(cleaned);
-
-      if (!inputIds || inputIds.length === 0) continue;
-
-      const refId = Math.min(inputIds.length, voiceData.shape[0] - 1);
-      const style = voiceData.data.slice(refId * styleDim, (refId + 1) * styleDim);
-
-      const res = await callWorker("infer", { inputIds, style, styleDim, speed });
-      audioParts.push(new Float32Array(res.audio));
-    }
-
-    const totalLen = audioParts.reduce((a, b) => a + b.length, 0);
-    const full = new Float32Array(totalLen);
-    let off = 0;
-    for (const p of audioParts) { full.set(p, off); off += p.length; }
-
-    const wavBlob = encodeWav(full, SAMPLE_RATE);
-    const url = URL.createObjectURL(wavBlob);
-    
-    const newId = Date.now().toString();
-    loadAudioToPlayer(url, newId, full);
-
-    const voiceLabel = voiceSelect.options[voiceSelect.selectedIndex]?.text.split("—")[0].trim() || voice;
-
-    saveHistoryItem({
-      id: newId,
-      text,
-      modelName: MODELS[state.currentModelId].shortName,
-      voice: voiceLabel,
-      speed: speed.toFixed(2),
-      timestamp: Date.now(),
-      audioBlob: wavBlob
-    });
-
-  } catch (err) {
-    console.error(err);
-    alert("Speech generation failed: " + err.message);
-  } finally {
-    state.isGenerating = false;
-    generateBtn.disabled = false;
-    generateBtn.textContent = "Generate Speech";
-    statusDot.className = "dot ready";
-  }
-}
-
-textInput.addEventListener("input", () => {
-  charCounter.textContent = `${textInput.value.length} / 2000`;
-});
-speedSlider.addEventListener("input", (e) => {
-  speedVal.textContent = `${parseFloat(e.target.value).toFixed(2)}×`;
-});
-generateBtn.addEventListener("click", synthesize);
-clearHistoryBtn.addEventListener("click", clearAllHistory);
-
-async function initApp() {
-  brandLogo.src = MODELS["kitten-tts"].logoSrc;
-
-  await loadHistory();
-  await checkAllCaches();
-  renderDropdownList();
-
-  const cfg = MODELS["kitten-tts"];
-  const [m, v] = await Promise.all([getCachedBuffer(cfg.modelUrl), getCachedBuffer(cfg.voicesUrl)]);
-  if (m && v) {
-    state.cachedModels.add("kitten-tts");
-    renderDropdownList();
-    await initLoadedModel();
-  } else {
-    setUncachedUI();
-  }
-}
-
-initApp();
-</script>
-
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
