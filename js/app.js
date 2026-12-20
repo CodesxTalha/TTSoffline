@@ -321,7 +321,7 @@ async function refreshStorage() {
   if (!storage.known) return;
   btn.hidden = false;
   const frac = storage.locked ? 1 : Math.min(1, storage.usage / storage.quota);
-  $("storage-arc").style.strokeDashoffset = String(53.41 * (1 - Math.max(0.015, frac)));
+  $("storage-arc").style.strokeDashoffset = String(53.41 * (1 - frac));
   btn.classList.toggle("full", storage.locked);
   btn.classList.toggle("warn", !storage.locked && frac >= 0.85);
   btn.title = storage.locked ? "Storage full" : `${fmtBytes(storage.free)} free`;
@@ -913,13 +913,15 @@ async function boot() {
   const crashed = inflight.get();
   if (crashed && getModel(crashed)) {
     inflight.clear();
-    const lite = "kitten-nano";
-    if (crashed !== lite) {
-      saved = lite;
-      store.set("model", lite);
-      setTimeout(() => toast(`${getModel(crashed).title} ran out of memory on this device and the page restarted. Switched to Kitten Nano, which is much lighter.`, 8000), 800);
+    const name = getModel(crashed).short;
+    // Only fall back to a lighter model the user already has; never push them into a fresh download.
+    const alt = ["kitten-nano", "kitten-micro", "kitten-mini", "kokoro"].find((id) => id !== crashed && state.installed.get(id));
+    if (alt) {
+      saved = alt;
+      store.set("model", alt);
+      setTimeout(() => toast(`The page restarted while ${name} was running, probably because the phone ran low on memory. Switched to ${getModel(alt).short}.`, 7000), 800);
     } else {
-      setTimeout(() => toast("The page restarted while generating. Close other tabs or apps and try a shorter text.", 8000), 800);
+      setTimeout(() => toast(`The page restarted while ${name} was running, probably because the phone ran low on memory. Close other tabs and try again.`, 7000), 800);
     }
   }
   const first = getModel(saved) ? saved : MODELS.find((m) => state.installed.get(m.id))?.id || "kitten-nano";
