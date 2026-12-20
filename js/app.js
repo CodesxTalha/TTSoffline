@@ -56,13 +56,8 @@ const fmtTime = (s) => (!isFinite(s) || s < 0 ? "0:00" : `${Math.floor(s / 60)}:
 const fmtEta = (s) => (s == null ? "" : s < 60 ? `${Math.ceil(s)}s left` : `${Math.ceil(s / 60)} min left`);
 
 function logoEl(model, size = 32, dot = null) {
-  const el = h("span", { class: "logo", style: `--s:${size}px` });
+  const el = h("span", { class: "logo", style: `--s:${size}px;${model?.logoBg ? `background:${model.logoBg}` : ""}` });
   if (model?.logo) el.append(h("img", { src: model.logo, alt: "", draggable: "false" }));
-  else {
-    const m = model?.monogram || { text: (model?.short || "?").slice(0, 2).toLowerCase(), from: "#64748b", to: "#334155" };
-    el.style.background = `linear-gradient(135deg, ${m.from}, ${m.to})`;
-    el.append(m.text);
-  }
   if (dot) el.append(h("span", { class: "dot " + dot }));
   return el;
 }
@@ -116,7 +111,7 @@ function setMenu(name) {
   $("settings-btn").setAttribute("aria-expanded", settings);
   $("scrim").hidden = !name;
   $("scrim").className = "scrim" + (settings ? " dim-mobile" : "");
-  if (models) renderModelMenu();
+  if (models) { openFamily = null; renderModelMenu(); }
   if (settings) renderSettings();
 }
 $("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
@@ -134,20 +129,54 @@ function stateBadge(m) {
   return h("span", { class: "state" }, fmtBytes(m.size));
 }
 
+const FAMILIES = { kitten: { title: "Kitten TTS", blurb: "Tiny, fast voices in three sizes: Nano, Micro and Mini.", tag: "3 sizes" } };
+let openFamily = null;
+
+function modelRow(m, { sub = false } = {}) {
+  const active = m.id === state.modelId;
+  const dot = active ? (state.status.kind === "ready" ? "ready" : state.status.kind === "none" ? null : "busy") : null;
+  const pick = () => { setMenu(null); selectModel(m.id); };
+  if (sub) {
+    return h("button", { class: "model-row sub" + (active ? " active" : ""), role: "option", "aria-selected": active, onclick: pick },
+      h("span", { class: "info" },
+        h("span", { class: "t" }, m.title.replace(/^Kitten TTS /, ""), h("span", { class: "chip-tag" }, m.tag)),
+        h("span", { class: "m" }, `${m.params} params · ${fmtBytes(m.size)}`)),
+      stateBadge(m));
+  }
+  return h("button", { class: "model-row" + (active ? " active" : ""), role: "option", "aria-selected": active, onclick: pick },
+    logoEl(m, 38, dot),
+    h("span", { class: "info" },
+      h("span", { class: "t" }, m.title, h("span", { class: "chip-tag" }, m.tag)),
+      h("span", { class: "d" }, m.blurb),
+      h("span", { class: "m" }, `${m.params} params · ${fmtBytes(m.size)} · ${m.by}`)),
+    stateBadge(m));
+}
+
 function renderModelMenu() {
   const menu = $("model-menu");
   menu.innerHTML = "";
   menu.append(h("h3", {}, "Choose a voice model · all run on your device"));
+  const seen = new Set();
   for (const m of MODELS) {
-    const active = m.id === state.modelId;
-    const dot = active ? (state.status.kind === "ready" ? "ready" : state.status.kind === "none" ? null : "busy") : null;
-    menu.append(h("button", { class: "model-row" + (active ? " active" : ""), role: "option", "aria-selected": active, onclick: () => { setMenu(null); selectModel(m.id); } },
+    if (!m.family) { menu.append(modelRow(m)); continue; }
+    if (seen.has(m.family)) continue;
+    seen.add(m.family);
+    const fam = FAMILIES[m.family];
+    const kids = MODELS.filter((x) => x.family === m.family).sort((a, b) => a.size - b.size);
+    const activeKid = kids.find((k) => k.id === state.modelId);
+    const expanded = openFamily === m.family || (openFamily === null && !!activeKid);
+    const lo = kids[0], hi = kids[kids.length - 1];
+    const dot = activeKid ? (state.status.kind === "ready" ? "ready" : state.status.kind === "none" ? null : "busy") : null;
+    const list = h("div", { class: "family-list" + (expanded ? " open" : "") }, kids.map((k) => modelRow(k, { sub: true })));
+    const head = h("button", { class: "model-row", "aria-expanded": expanded, "aria-haspopup": "listbox",
+      onclick: () => { openFamily = expanded ? "" : m.family; renderModelMenu(); } },
       logoEl(m, 38, dot),
       h("span", { class: "info" },
-        h("span", { class: "t" }, m.title, h("span", { class: "chip-tag" }, m.tag)),
-        h("span", { class: "d" }, m.blurb),
-        h("span", { class: "m" }, `${m.params} params · ${fmtBytes(m.size)} · ${m.by}`)),
-      stateBadge(m)));
+        h("span", { class: "t" }, fam.title, h("span", { class: "chip-tag" }, activeKid ? `${activeKid.title.replace(/^Kitten TTS /, "")} selected` : fam.tag)),
+        h("span", { class: "d" }, fam.blurb),
+        h("span", { class: "m" }, `${lo.params}–${hi.params} params · ${fmtBytes(lo.size)}–${fmtBytes(hi.size)} · ${m.by}`)),
+      h("span", { class: "family-chev", html: '<svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>' }));
+    menu.append(head, list);
   }
 }
 

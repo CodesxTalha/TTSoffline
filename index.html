@@ -96,19 +96,15 @@
     white-space: nowrap;
   }
 
-  /* ── logos ── */
+  /* ── logos: rounded-square tile in each mark's own background colour, mark inset for breathing room ── */
   .logo {
-    width: var(--s, 32px); height: var(--s, 32px); border-radius: 50%; overflow: hidden; flex-shrink: 0; position: relative;
-    background: var(--surface-2);
-    display: grid; place-items: center; color: #fff; font-weight: 600; font-size: calc(var(--s, 32px) * .38); letter-spacing: -.02em;
+    width: var(--s, 32px); height: var(--s, 32px); border-radius: 28%; flex-shrink: 0; position: relative;
+    background: var(--surface-2); display: grid; place-items: center;
   }
-  .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .logo .dot {
-    position: absolute; right: 0; bottom: 0; width: 28%; height: 28%; min-width: 8px; min-height: 8px; border-radius: 50%;
-    background: var(--faint);
-  }
-  .logo .dot.ready { background: #1e9e4a; }
-  .logo .dot.busy { background: #e8a200; animation: pulse 1.2s infinite; }
+  .logo img { width: 78%; height: 78%; object-fit: contain; display: block; user-select: none; }
+  .logo .dot { position: absolute; right: -3px; bottom: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); outline: 2.5px solid var(--bg); }
+  .logo .dot.ready { background: var(--ok); }
+  .logo .dot.busy { background: var(--accent); animation: pulse 1.2s infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
 
   /* ── menus / sheets ── */
@@ -143,6 +139,13 @@
   .state.ready { background: var(--ok-soft); color: var(--ok); }
   .state.busy { background: var(--accent-soft); color: var(--accent); }
   .model-row.active .state:not(.ready) { background: var(--bg); }
+  .model-row.sub { padding-top: 8px; padding-bottom: 8px; padding-left: 62px; border-radius: 12px; }
+  .model-row.sub .d { margin-top: 0; }
+  .family-chev { width: 30px; height: 30px; display: grid; place-items: center; color: var(--muted); flex-shrink: 0; }
+  .family-chev .icon { width: 18px; height: 18px; transition: transform .2s; }
+  .model-row[aria-expanded="true"] .family-chev .icon { transform: rotate(180deg); }
+  .family-list { display: none; flex-direction: column; gap: 2px; margin: 2px 0 6px; }
+  .family-list.open { display: flex; }
 
   /* settings content */
   .sec { padding: 10px 14px; }

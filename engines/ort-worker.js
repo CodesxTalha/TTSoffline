@@ -5,9 +5,9 @@
  * The model bytes are read straight from the Cache API so the main thread never
  * holds a second copy of them.
  */
-importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/ort.min.js");
+importScripts("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.js");
 
-ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/";
+ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
 ort.env.wasm.numThreads = self.crossOriginIsolated ? 4 : 1;
 ort.env.wasm.simd = true;
 

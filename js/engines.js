@@ -632,7 +632,7 @@ export const MODELS = [
   {
     id: "kokoro", Engine: StyleOrtEngine, title: "Kokoro", short: "Kokoro", by: "hexgrad", params: "82M", size: 107e6,
     tag: "Natural", blurb: "Warm, natural English voices. 28 voices, US & UK.",
-    logo: "assets/logos/kokoro.webp", license: "Apache-2.0", link: `${HF}/onnx-community/Kokoro-82M-v1.0-ONNX`,
+    logo: "assets/logos/kokoro.webp", logoBg: "#000000", license: "Apache-2.0", link: `${HF}/onnx-community/Kokoro-82M-v1.0-ONNX`,
     defaults: { voice: "af_heart", speed: 1 },
     src: {
       kind: "kokoro", modelUrl: `${HF}/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_quantized.onnx`, modelBytes: 92361116,
@@ -643,7 +643,7 @@ export const MODELS = [
   {
     id: "supertonic", Engine: SupertonicEngine, title: "Supertonic 3", short: "Supertonic", by: "Supertone", params: "99M", size: 400e6,
     tag: "31 languages", blurb: "Fast, expressive and multilingual. Large download — best on desktop.",
-    logo: "assets/logos/supertone.webp", license: "OpenRAIL", link: `${HF}/Supertone/supertonic-3`, heavy: true,
+    logo: "assets/logos/supertone.webp", logoBg: "#005CFE", license: "OpenRAIL", link: `${HF}/Supertone/supertonic-3`, heavy: true,
     defaults: { voice: "F1", speed: 1.05 },
     voiceList: null,
     extras: [
@@ -654,7 +654,7 @@ export const MODELS = [
   {
     id: "phonon", Engine: PhononEngine, title: "Phonon 31M", short: "Phonon", by: "Gradium", params: "31M", size: 66e6,
     tag: "Studio quality", blurb: "Expressive English voice from Gradium, tuned for on-device use.",
-    logo: "assets/logos/gradium.webp", license: "Apache-2.0", link: `${HF}/gradium/phonon-31m-en`, noSpeed: true,
+    logo: "assets/logos/gradium.webp", logoBg: "#000000", license: "Apache-2.0", link: `${HF}/gradium/phonon-31m-en`, noSpeed: true,
     defaults: { voice: "default", speed: 1 },
     voiceList: null,
     extras: [{ id: "temp", type: "range", label: "Expressiveness", min: 0, max: 1, step: 0.05, default: 0.3, hint: "Higher = more varied delivery", fmt: (v) => (+v).toFixed(2) }],
@@ -662,7 +662,7 @@ export const MODELS = [
   {
     id: "kitten-mini", Engine: StyleOrtEngine, title: "Kitten TTS Mini", short: "Kitten Mini", by: "KittenML", params: "80M", size: 82e6,
     tag: "Higher quality", blurb: "The best-sounding Kitten. Eight voices.",
-    logo: "assets/logos/kitten.webp", license: "Apache-2.0", link: `${HF}/KittenML/kitten-tts-mini-0.8`,
+    logo: "assets/logos/kitten.webp", logoBg: "#FEFEFE", family: "kitten", license: "Apache-2.0", link: `${HF}/KittenML/kitten-tts-mini-0.8`,
     defaults: { voice: "expr-voice-2-f", speed: 1 },
     src: { kind: "kitten", ...KITTEN_HF("kitten-tts-mini-0.8", "kitten_tts_mini_v0_8.onnx"), modelBytes: 78268016, speedPriors: {} },
     voiceList: kittenVoiceList, extras: [],
@@ -670,7 +670,7 @@ export const MODELS = [
   {
     id: "kitten-micro", Engine: StyleOrtEngine, title: "Kitten TTS Micro", short: "Kitten Micro", by: "KittenML", params: "40M", size: 45e6,
     tag: "Balanced", blurb: "Great quality at a small size. Eight voices.",
-    logo: "assets/logos/kitten.webp", license: "Apache-2.0", link: `${HF}/KittenML/kitten-tts-micro-0.8`,
+    logo: "assets/logos/kitten.webp", logoBg: "#FEFEFE", family: "kitten", license: "Apache-2.0", link: `${HF}/KittenML/kitten-tts-micro-0.8`,
     defaults: { voice: "expr-voice-2-f", speed: 1 },
     src: { kind: "kitten", ...KITTEN_HF("kitten-tts-micro-0.8", "kitten_tts_micro_v0_8.onnx"), modelBytes: 41384970, speedPriors: {} },
     voiceList: kittenVoiceList, extras: [],
@@ -678,7 +678,7 @@ export const MODELS = [
   {
     id: "kitten-nano", Engine: StyleOrtEngine, title: "Kitten TTS Nano", short: "Kitten Nano", by: "KittenML", params: "15M", size: 28e6,
     tag: "Fastest", blurb: "Tiny and instant. Eight voices in 28 MB.",
-    logo: "assets/logos/kitten.webp", license: "Apache-2.0", link: `${HF}/KittenML/kitten-tts-nano-0.8-int8`,
+    logo: "assets/logos/kitten.webp", logoBg: "#FEFEFE", family: "kitten", license: "Apache-2.0", link: `${HF}/KittenML/kitten-tts-nano-0.8-int8`,
     defaults: { voice: "expr-voice-2-f", speed: 1 },
     src: { kind: "kitten", ...KITTEN_HF("kitten-tts-nano-0.8-int8", "kitten_tts_nano_v0_8.onnx"), modelBytes: 24369971, speedPriors: KITTEN_PRIORS },
     voiceList: kittenVoiceList, extras: [],
@@ -686,14 +686,14 @@ export const MODELS = [
   {
     id: "tiny-voca", Engine: TinyVocaEngine, title: "tiny-voca", short: "tiny-voca", by: "n4ze3m", params: "4.5M", size: 27e6,
     tag: "Ultra light", blurb: "4.5M parameters, two English voices. Starts a small Python runtime in your browser.",
-    monogram: { text: "tv", from: "#7c3aed", to: "#4f46e5" }, license: "Apache-2.0", link: `${HF}/n4ze3m/tiny-voca`,
+    logo: "assets/logos/tiny-voca.svg", logoBg: "#E2531F", license: "Apache-2.0", link: `${HF}/n4ze3m/tiny-voca`,
     defaults: { voice: "F2", speed: 1 },
     voiceList: null, extras: [],
   },
   {
     id: "inflect-nano", Engine: InflectEngine, title: "Inflect Nano v2", short: "Inflect Nano", by: "owensong", params: "4M", size: 16.3e6,
     tag: "Experimental", blurb: "Very new 4M-parameter English model. Single voice.",
-    monogram: { text: "in", from: "#0ea5e9", to: "#2563eb" }, license: "Apache-2.0", link: `${HF}/owensong/Inflect-Nano-v2-ONNX`,
+    logo: "assets/logos/inflect.svg", logoBg: "#ECE8DE", license: "Apache-2.0", link: `${HF}/owensong/Inflect-Nano-v2-ONNX`,
     defaults: { voice: "default", speed: 1 },
     voiceList: null,
     extras: [{ id: "variation", type: "range", label: "Variation", min: 0, max: 1, step: 0.05, default: 0.667, hint: "Higher = more natural variety", fmt: (v) => (+v).toFixed(2) }],
