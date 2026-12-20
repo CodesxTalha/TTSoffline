@@ -664,6 +664,7 @@ async function boot() {
   const hist = (await dbAll()).sort((a, b) => a.timestamp - b.timestamp);
   state.history = hist;
   for (const it of hist) {
+    delete it.peaks;   // recompute from the stored audio so older clips use the current bar scaling
     const userEl = userBubble(it.text), aiEl = resultBubble(it);
     inner().append(userEl, aiEl);
     state.items.set(it.id, { userEl, aiEl });
