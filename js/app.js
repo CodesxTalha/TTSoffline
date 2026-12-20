@@ -413,7 +413,7 @@ function updateChips() {
 
   $("hero-logo").replaceChildren(logoEl(m, 52));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
-  $("input").placeholder = state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : `Download ${m.short} to start`;
+  $("input").placeholder = state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
 }
 
 function buildSuggestions() {
@@ -454,6 +454,12 @@ function renderStatus() {
     card.append(h("div", { class: "status-top" }, h("span", { class: "spin" }),
       h("div", { class: "txt" }, h("div", { class: "h" }, `Starting ${m.short}`), h("div", { class: "s" }, s.message || "Loading the engine…"))),
       h("div", { class: "bar ind" }, h("div")));
+  } else if (s.kind === "paused") {
+    const n = store.get(`crashes.${m.id}`, 0) || 0;
+    card.append(h("div", { class: "status-top" }, logoEl(m, 40),
+      h("div", { class: "txt" }, h("div", { class: "h" }, `${m.short} stopped the page last time`),
+        h("div", { class: "s" }, `The phone most likely ran out of memory (RAM) while starting it. That's separate from storage, which is fine.${n >= 2 ? " Kitten Nano uses far less memory if this keeps happening." : " Close other tabs, then try again."}`)),
+      h("button", { class: "btn", onclick: () => { state.holdAutoload = null; loadCurrent(); } }, "Start")));
   } else if (s.kind === "error") {
     card.append(h("div", { class: "status-top" }, logoEl(m, 40),
       h("div", { class: "txt" }, h("div", { class: "h" }, "Something went wrong"), h("div", { class: "s" }, s.message)),
@@ -510,7 +516,8 @@ async function selectModel(id, { initial = false } = {}) {
   if (state.modelId !== id) return;
   state.installed.set(id, installed);
   updateChips();
-  if (installed) await loadCurrent();
+  if (installed && initial && state.holdAutoload === id) setStatus({ kind: "paused" });
+  else if (installed) await loadCurrent();
   else setStatus({ kind: "none" });
 }
 
@@ -529,6 +536,7 @@ async function loadCurrent() {
     state.voice = state.voices.find((v) => v.id === saved)?.id || state.voices.find((v) => v.id === m.defaults.voice)?.id || state.voices[0]?.id || null;
     state.installed.set(id, true);
     inflight.clear();
+    store.set(`crashes.${id}`, 0);
     setStatus({ kind: "ready" });
   } catch (err) {
     inflight.clear();
@@ -929,15 +937,16 @@ async function boot() {
   const crashed = inflight.get();
   if (crashed && getModel(crashed)) {
     inflight.clear();
-    const name = getModel(crashed).short;
+    const n = (store.get(`crashes.${crashed}`, 0) || 0) + 1;
+    store.set(`crashes.${crashed}`, n);
     // Only fall back to a lighter model the user already has; never push them into a fresh download.
     const alt = ["kitten-nano", "kitten-micro", "kitten-mini", "kokoro"].find((id) => id !== crashed && state.installed.get(id));
     if (alt) {
       saved = alt;
       store.set("model", alt);
-      setTimeout(() => toast(`The page restarted while ${name} was running, probably because the phone ran low on memory. Switched to ${getModel(alt).short}.`, 7000), 800);
+      setTimeout(() => toast(`The page restarted while ${getModel(crashed).short} was starting, likely out of memory. Switched to ${getModel(alt).short}.`, 7000), 800);
     } else {
-      setTimeout(() => toast(`The page restarted while ${name} was running, probably because the phone ran low on memory. Close other tabs and try again.`, 7000), 800);
+      state.holdAutoload = crashed;   // don't start it again by itself: that is what caused the restart loop
     }
   }
   const first = getModel(saved) ? saved : MODELS.find((m) => state.installed.get(m.id))?.id || "kitten-nano";

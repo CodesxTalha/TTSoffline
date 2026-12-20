@@ -27,7 +27,10 @@ const DIZIONE_FILES = [
 ];
 const DATA_FILES = ["lexicon.tsv", "lexicon.json", "align.json", "g2p.json", "g2p.npz", "homographs.json", "sources.json"];
 
-importScripts(PYODIDE_BASE + "pyodide.js", ORT_BASE + "ort.webgpu.min.js");
+// On phones (?lite=1) use the plain WASM build: no WebGPU, and half the runtime size (15 MB vs 30 MB),
+// which matters because Python (Pyodide) is already loaded in this same worker.
+const LITE = new URLSearchParams(self.location.search).has("lite");
+importScripts(PYODIDE_BASE + "pyodide.js", ORT_BASE + (LITE ? "ort.wasm.min.js" : "ort.webgpu.min.js"));
 ort.env.wasm.wasmPaths = ORT_BASE;
 ort.env.wasm.numThreads = 1;
 
@@ -122,7 +125,7 @@ async function run(ph, voiceId, speed) {
 
 async function makeSession(bytes) {
   const warm = async () => { const ph = phonemize("Hello."); if (ph) await run(ph, 0, 1); };
-  if (self.navigator && navigator.gpu) {
+  if (!LITE && self.navigator && navigator.gpu) {
     try {
       status("Starting the model on WebGPU…", 0.9);
       session = await ort.InferenceSession.create(bytes, { executionProviders: ["webgpu", "wasm"] });
@@ -158,6 +161,7 @@ async function load() {
   DATA_FILES.forEach((f, i) => py.FS.writeFile("/dz-data/" + f, data[i]));
   py.FS.mkdirTree("/dz-src/dizione/data");
   DIZIONE_FILES.forEach((f, i) => py.FS.writeFile("/dz-src/dizione/" + f, sources[i]));
+  data.length = 0; sources.length = 0; // Python has its own copies now
 
   status("Warming up the phonemizer…", 0.8);
   py.runPython(`

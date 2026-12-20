@@ -123,6 +123,8 @@ async function deleteFiles(files) {
 }
 
 /** Promise-based wrapper over a Worker. */
+export const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+
 class RPC {
   constructor(file) {
     this.w = new Worker(ENGINE_DIR + file);
@@ -487,7 +489,7 @@ class TinyVocaEngine extends Engine {
 
   async load(onStatus) {
     this.rpc?.terminate();
-    this.rpc = new RPC("tinyvoca-worker.js");
+    this.rpc = new RPC("tinyvoca-worker.js" + (IS_MOBILE ? "?lite=1" : ""));
     this.rpc.onStatus = (m) => onStatus?.(m.message);
     const r = await this.rpc.call("load", { cacheName: CACHE_NAME });
     this.backend = r.ep === "webgpu" ? "WebGPU" : "WASM";
