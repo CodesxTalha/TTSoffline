@@ -19,11 +19,12 @@ addEventListener("pagehide", (e) => { if (!e.persisted) inflight.clear(); });
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (v === false || v == null) continue;
+    if (v == null) continue;
+    if (v === false && !k.startsWith("aria-")) continue;
     if (k === "class") el.className = v;
     else if (k === "html") el.innerHTML = v;
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v === true ? "" : v);
+    else el.setAttribute(k, v === true ? (k.startsWith("aria-") ? "true" : "") : v);
   }
   for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
   return el;
@@ -67,7 +68,6 @@ const fmtEta = (s) => (s == null ? "" : s < 60 ? `${Math.ceil(s)}s left` : `${Ma
 function logoEl(model, size = 32, dot = null) {
   const el = h("span", { class: "logo", style: `--s:${size}px;${model?.logoBg ? `background:${model.logoBg}` : ""}` });
   if (model?.logo) el.append(h("img", { src: model.logo, alt: "", draggable: "false" }));
-  if (dot) el.append(h("span", { class: "dot " + dot }));
   return el;
 }
 
@@ -113,10 +113,11 @@ applyTheme();
 let openMenu = null;
 function setMenu(name) {
   openMenu = name;
-  const models = name === "models", settings = name === "settings", storageOpen = name === "storage";
+  const models = name === "models", settings = name === "settings", voiceOpen = name === "voice", storageOpen = name === "storage";
   $("model-menu").classList.toggle("open", models);
   $("settings-sheet").classList.toggle("open", settings);
   $("storage-sheet").classList.toggle("open", storageOpen);
+  $("voice-pop").classList.toggle("open", voiceOpen);
   $("storage-btn").setAttribute("aria-expanded", storageOpen);
   $("model-btn").setAttribute("aria-expanded", models);
   $("settings-btn").setAttribute("aria-expanded", settings);
@@ -125,11 +126,12 @@ function setMenu(name) {
   if (models) { openFamily = null; renderModelMenu(); }
   if (settings) renderSettings();
   if (storageOpen) { renderStorage(); refreshStorage(); }
+  if (voiceOpen) renderVoicePop();
 }
 $("storage-btn").onclick = () => setMenu(openMenu === "storage" ? null : "storage");
 $("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
 $("settings-btn").onclick = () => setMenu(openMenu === "settings" ? null : "settings");
-$("voice-chip").onclick = () => setMenu("settings");
+$("voice-chip").onclick = () => setMenu(state.voices.length > 1 ? (openMenu === "voice" ? null : "voice") : "settings");
 $("scrim").onclick = () => setMenu(null);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openMenu) setMenu(null); });
 
@@ -194,48 +196,87 @@ function renderModelMenu() {
 }
 
 /* ───────────────────────── settings ───────────────────────── */
+function renderVoicePop() {
+  const pop = $("voice-pop"), m = model();
+  pop.replaceChildren();
+  const chip = $("voice-chip").getBoundingClientRect();
+  const w = Math.min(320, innerWidth - 16);
+  pop.style.left = `${Math.max(8, Math.min(chip.left, innerWidth - w - 8))}px`;
+  const box = document.querySelector(".composer").getBoundingClientRect();
+  pop.style.bottom = `${innerHeight - box.top + 8}px`;
+  pop.style.top = "auto";
+  const groups = new Map();
+  for (const v of state.voices) { if (!groups.has(v.group)) groups.set(v.group, []); groups.get(v.group).push(v); }
+  for (const [g, list] of groups) {
+    if (groups.size > 1) pop.append(h("div", { class: "vp-group" }, g));
+    for (const v of list) {
+      const row = h("button", { class: "vp-row", role: "option", "aria-selected": v.id === state.voice,
+        onclick: () => { state.voice = v.id; store.set(`voice.${m.id}`, v.id); updateChips(); renderVoicePop(); } },
+        h("span", {}, v.name));
+      row.insertAdjacentHTML("beforeend", '<svg class="icon ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
+      pop.append(row);
+    }
+  }
+  if (!m.noSpeed) {
+    const foot = h("div", { class: "vp-foot" }, h("div", { class: "lbl" }, h("span", {}, "Speed"), h("span", {}, `${state.speed.toFixed(2)}×`)));
+    foot.append(speedPills(() => renderVoicePop()));
+    pop.append(foot);
+  }
+  pop.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+}
+
+function speedPills(after) {
+  const wrap = h("div", { class: "pills" });
+  for (const v of [0.75, 1, 1.25, 1.5]) {
+    wrap.append(h("button", { "aria-pressed": Math.abs(state.speed - v) < 0.005, onclick: () => { state.speed = v; store.set("speed", v); updateChips(); after(); } }, `${v}×`));
+  }
+  return wrap;
+}
+
 function renderSettings() {
   const sheet = $("settings-sheet");
   const m = model();
-  sheet.innerHTML = "";
+  sheet.replaceChildren();
+  const installed = state.installed.get(m.id);
 
-  // Voice
-  const voices = state.voices;
-  const sec1 = h("div", { class: "sec" }, h("div", { class: "sec-title" }, h("span", {}, "Voice")));
-  const sel = h("select", { class: "select", "aria-label": "Voice", disabled: voices.length <= 1 });
-  if (!voices.length) sel.append(h("option", {}, state.status.kind === "ready" ? "No voices" : "Available after the model loads"));
-  const groups = new Map();
-  for (const v of voices) { if (!groups.has(v.group)) groups.set(v.group, []); groups.get(v.group).push(v); }
-  for (const [g, list] of groups) {
-    const parent = groups.size > 1 ? h("optgroup", { label: g }) : sel;
-    for (const v of list) parent.append(h("option", { value: v.id, selected: v.id === state.voice }, v.name));
-    if (parent !== sel) sel.append(parent);
-  }
-  sel.onchange = () => { state.voice = sel.value; store.set(`voice.${m.id}`, sel.value); updateChips(); };
-  sec1.append(sel);
-  sheet.append(sec1);
+  sheet.append(h("div", { class: "set-head" }, logoEl(m, 36),
+    h("div", {}, h("div", { class: "t" }, "Settings"), h("div", { class: "s" }, `${m.title} · ${m.params} params`))));
 
-  // Speed + model-specific controls
-  const sec2 = h("div", { class: "sec" });
-  const slider = (label, key, min, max, step, value, fmt, hint, onset) => {
+  // Speech controls — only what this model actually supports
+  const controls = [];
+  const slider = (label, min, max, step, value, fmt, hint, ends, onset, extra) => {
     const val = h("span", { class: "val" }, fmt(value));
     const input = h("input", { type: "range", min, max, step, value, "aria-label": label });
     input.oninput = () => { val.textContent = fmt(input.value); onset(+input.value); };
-    return h("div", { style: "margin-bottom:14px" }, h("div", { class: "sec-title" }, h("span", {}, label), val), input, hint && h("div", { class: "field-hint" }, hint));
+    return h("div", {}, h("div", { class: "set-label" }, h("span", {}, label), val), input,
+      ends && h("div", { class: "set-ends" }, h("span", {}, ends[0]), h("span", {}, ends[1])), extra, hint && h("div", { class: "set-hint" }, hint));
   };
-  if (!m.noSpeed) sec2.append(slider("Speed", "speed", 0.5, 2, 0.05, state.speed, (v) => `${(+v).toFixed(2)}×`, null, (v) => { state.speed = v; store.set("speed", v); updateChips(); }));
+  if (!m.noSpeed) {
+    let sp;
+    const rebuild = () => { const n = speedCtl(); sp.replaceWith(n); sp = n; };
+    const speedCtl = () => slider("Speed", 0.5, 2, 0.05, state.speed, (v) => `${(+v).toFixed(2)}×`, null, ["Slower", "Faster"],
+      (v) => { state.speed = v; store.set("speed", v); updateChips(); }, speedPills(rebuild));
+    sp = speedCtl();
+    controls.push(sp);
+  }
   for (const ex of m.extras) {
     const cur = extraValue(m, ex);
     if (ex.type === "range") {
-      sec2.append(slider(ex.label, ex.id, ex.min, ex.max, ex.step, cur, ex.fmt || String, ex.hint, (v) => store.set(`extra.${m.id}.${ex.id}`, v)));
+      controls.push(slider(ex.label, ex.min, ex.max, ex.step, cur, ex.fmt || String, ex.hint, ex.ends, (v) => store.set(`extra.${m.id}.${ex.id}`, v)));
     } else {
       const s = h("select", { class: "select", "aria-label": ex.label });
       for (const o of ex.options) s.append(h("option", { value: o.v, selected: o.v === cur }, o.l));
       s.onchange = () => { store.set(`extra.${m.id}.${ex.id}`, s.value); updateChips(); };
-      sec2.append(h("div", { style: "margin-bottom:14px" }, h("div", { class: "sec-title" }, h("span", {}, ex.label)), s));
+      controls.push(h("div", {}, h("div", { class: "set-label" }, h("span", {}, ex.label)), s));
     }
   }
-  if (sec2.children.length) { sec2.lastElementChild.style.marginBottom = "4px"; sheet.append(sec2); }
+  if (controls.length) {
+    const card = h("div", { class: "set-card" });
+    controls.forEach((c, i) => { if (i) card.append(h("div", { class: "set-gap" })); card.append(c); });
+    sheet.append(card);
+  } else {
+    sheet.append(h("div", { class: "set-card" }, h("div", { class: "set-hint", style: "margin:0" }, "This model has a single fixed voice and no tunable settings. Everything else is automatic.")));
+  }
 
   // Appearance
   const cur = store.get("theme", "auto");
@@ -243,29 +284,22 @@ function renderSettings() {
   for (const [k, l] of [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]) {
     seg.append(h("button", { "aria-pressed": cur === k, onclick: () => { store.set("theme", k); applyTheme(); renderSettings(); } }, l));
   }
-  sheet.append(h("div", { class: "sec" }, h("div", { class: "sec-title" }, h("span", {}, "Appearance")), seg));
+  sheet.append(h("div", { class: "set-card" }, h("div", { class: "set-label" }, h("span", {}, "Appearance")), seg));
 
-  // Storage
-  const sec4 = h("div", { class: "sec" }, h("div", { class: "sec-title" }, h("span", {}, "Storage")));
-  const installed = state.installed.get(m.id);
-  sec4.append(h("div", { class: "about", style: "margin-bottom:10px" },
-    installed ? `${m.title} is saved on this device (${fmtBytes(m.size)}) and loads without re-downloading.` : `${m.title} is not downloaded yet (${fmtBytes(m.size)}).`));
+  // This model on the device
+  const card = h("div", { class: "set-card" }, h("div", { class: "set-model" },
+    h("div", { class: "txt" }, h("div", { class: "h" }, installed ? "Saved on this device" : "Not downloaded"),
+      h("div", { class: "s" }, installed ? `${fmtBytes(m.size)} · works offline` : `${fmtBytes(m.size)} one-time download`))));
   if (installed && !state.busy && !isDownloading()) {
-    const del = h("button", { class: "row-btn danger" }, h("span", {}, `Remove ${m.short} from this device`));
+    const del = h("button", { class: "set-danger" }, `Remove ${m.short}`);
     del.onclick = () => confirmTap(del, "Tap again to remove", () => { setMenu(null); removeModel(m.id); });
-    sec4.append(del);
+    card.append(del);
   }
-  const usage = h("div", { class: "field-hint" });
-  sec4.append(usage);
-  navigator.storage?.estimate?.().then((e) => { if (e?.usage != null) usage.textContent = `Browser storage in use: ${fmtBytes(e.usage)}${e.quota ? ` of ${fmtBytes(e.quota)}` : ""}`; });
-  sheet.append(sec4);
+  sheet.append(card);
 
-  // About
-  sheet.append(h("div", { class: "sec" }, h("div", { class: "about", html: "" }),
-    ));
-  const about = sheet.lastElementChild.firstElementChild;
-  about.append(`${m.title} by ${m.by} · ${m.license} · `, h("a", { href: m.link, target: "_blank", rel: "noopener noreferrer" }, "model page"),
-    h("br"), "Models download once from Hugging Face and are stored in your browser. Generated speech never leaves this device.");
+  const about = h("div", { class: "set-about" }, `${m.by} · ${m.license} · `, h("a", { href: m.link, target: "_blank", rel: "noopener noreferrer" }, "model page"),
+    h("br"), "Speech is generated on this device and never uploaded.");
+  sheet.append(about);
 }
 
 /* ───────────────────────── top bar / composer chips ───────────────────────── */
@@ -342,11 +376,11 @@ function updateChips() {
 
   const v = state.voices.find((x) => x.id === state.voice);
   const parts = [];
-  if (state.voices.length > 1 && v) parts.push(v.name);
+  if (v) parts.push(v.name);
   if (!m.noSpeed && state.speed !== 1) parts.push(`${state.speed.toFixed(2)}×`);
   const lang = m.extras.find((e) => e.id === "lang");
   if (lang) parts.push(extraValue(m, lang).toUpperCase());
-  $("voice-chip-label").textContent = parts.length ? parts.join(" · ") : "Options";
+  $("voice-chip-label").textContent = parts.length ? parts.join(" · ") : "Voice";
 
   $("hero-logo").replaceChildren(logoEl(m, 52));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
@@ -588,7 +622,7 @@ function drawWave(canvas, peaks, progress, level) {
   const { ctx, w, h } = fitCanvas(canvas);
   const bw = 3, n = Math.max(12, Math.floor((w + 3) / (bw + 3)));
   const gap = n > 1 ? (w - n * bw) / (n - 1) : 0;
-  const base = cssVar("--surface-3"), act = cssVar("--accent");
+  const base = cssVar("--faint"), act = cssVar("--accent");
   for (let i = 0; i < n; i++) {
     const from = Math.floor((i / n) * peaks.length), to = Math.max(from + 1, Math.floor(((i + 1) / n) * peaks.length));
     let v = 0; for (let k = from; k < to; k++) v = Math.max(v, peaks[k] ?? 0);
@@ -596,8 +630,10 @@ function drawWave(canvas, peaks, progress, level) {
     const near = Math.max(0, 1 - Math.abs(frac - progress) * 9);
     const bh = Math.max(4, Math.min(h, (v + level * near * 0.55) * h * 0.9));
     ctx.fillStyle = frac <= progress ? act : base;
+    ctx.globalAlpha = frac <= progress ? 1 : 0.5;
     bar(ctx, i * (bw + gap), (h - bh) / 2, bw, bh);
   }
+  ctx.globalAlpha = 1;
 }
 
 /** Flowing wave shown while a clip is being generated. Stops by itself once removed from the page. */
@@ -708,7 +744,7 @@ function setHero() { $("hero").hidden = state.items.size > 0; }
 
 function userBubble(text) { return h("div", { class: "msg-user" }, text); }
 
-function aiShell(m, body) { return h("div", { class: "msg-ai" }, logoEl(m, 32), h("div", { class: "body" }, body)); }
+function aiShell(m, body) { return h("div", { class: "msg-ai" }, h("div", { class: "body" }, h("div", { class: "who" }, m.short || m.title), body)); }
 
 function pendingBubble(m) {
   const lbl = h("span", {}, "Synthesizing…");
@@ -727,7 +763,7 @@ function resultBubble(item) {
   const m = getModel(item.modelId) || MODELS.find((x) => x.short === item.modelName) || { short: item.modelName || "TTS" };
   const body = h("div");
   const meta = h("div", { class: "msg-meta" });
-  const info = [m.short, item.voice, item.speed && item.speed !== "1.00" && item.speed !== "1" ? `${item.speed}×` : null, item.genMs ? `${(item.genMs / 1000).toFixed(1)}s to generate` : null].filter(Boolean).join(" · ");
+  const info = [item.voice, item.speed && item.speed !== "1.00" && item.speed !== "1" ? `${item.speed}×` : null, item.genMs ? `${(item.genMs / 1000).toFixed(1)}s to generate` : null].filter(Boolean).join(" · ");
   meta.append(h("span", { class: "info" }, info));
   const url = item.audioBlob ? URL.createObjectURL(item.audioBlob) : null;
   const el = aiShell(m, body);

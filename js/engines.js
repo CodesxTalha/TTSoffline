@@ -648,7 +648,7 @@ export const MODELS = [
     voiceList: null,
     extras: [
       { id: "lang", type: "select", label: "Language", default: "en", options: ST_LANGS.map((c) => ({ v: c, l: `${langName(c)} (${c})` })) },
-      { id: "steps", type: "range", label: "Quality steps", min: 2, max: 12, step: 1, default: 5, hint: "More steps = cleaner audio, slower", fmt: (v) => `${v}` },
+      { id: "steps", type: "range", label: "Quality steps", min: 2, max: 12, step: 1, default: 5, hint: "More steps sound cleaner but take longer", ends: ["Faster", "Cleaner"], fmt: (v) => `${v}` },
     ],
   },
   {
@@ -657,7 +657,7 @@ export const MODELS = [
     logo: "assets/logos/gradium.webp", logoBg: "#000000", license: "Apache-2.0", link: `${HF}/gradium/phonon-31m-en`, noSpeed: true,
     defaults: { voice: "default", speed: 1 },
     voiceList: null,
-    extras: [{ id: "temp", type: "range", label: "Expressiveness", min: 0, max: 1, step: 0.05, default: 0.3, hint: "Higher = more varied delivery", fmt: (v) => (+v).toFixed(2) }],
+    extras: [{ id: "temp", type: "range", label: "Expressiveness", min: 0, max: 1, step: 0.05, default: 0.3, hint: "How much the delivery varies from sentence to sentence", ends: ["Steady", "Expressive"], fmt: (v) => (+v).toFixed(2) }],
   },
   {
     id: "kitten-mini", Engine: StyleOrtEngine, title: "Kitten TTS Mini", short: "Kitten Mini", by: "KittenML", params: "80M", size: 82e6,
@@ -696,7 +696,7 @@ export const MODELS = [
     logo: "assets/logos/inflect.svg", logoBg: "#ECE8DE", license: "Apache-2.0", link: `${HF}/owensong/Inflect-Nano-v2-ONNX`,
     defaults: { voice: "default", speed: 1 },
     voiceList: null,
-    extras: [{ id: "variation", type: "range", label: "Variation", min: 0, max: 1, step: 0.05, default: 0.667, hint: "Higher = more natural variety", fmt: (v) => (+v).toFixed(2) }],
+    extras: [{ id: "variation", type: "range", label: "Variation", min: 0, max: 1, step: 0.05, default: 0.667, hint: "How much each read differs from the last", ends: ["Consistent", "Varied"], fmt: (v) => (+v).toFixed(2) }],
   },
 ];
 
