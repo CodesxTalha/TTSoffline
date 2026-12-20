@@ -1,6 +1,7 @@
 import { MODELS, getModel, createEngine, fmtBytes } from "./engines.js";
 
 /* ───────────────────────── tiny helpers ───────────────────────── */
+window.__vsReady = true;
 const $ = (id) => document.getElementById(id);
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem("vs." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -98,7 +99,8 @@ function applyTheme() {
   const pref = store.get("theme", "auto");
   const dark = pref === "dark" || (pref === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]').content = dark ? "#131314" : "#ffffff";
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#141312" : "#fbfaf8";
+  requestAnimationFrame(() => redrawers.forEach((f) => f()));
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 applyTheme();
@@ -426,7 +428,7 @@ function trimSilence(a, sr, thr = 0.006, pad = 0.12) {
   const p = Math.round(pad * sr);
   return a.subarray(Math.max(0, s - p), Math.min(a.length, e + p + 1));
 }
-const BARS = 44;
+const BARS = 120;
 function peaksOf(getAbs, n) {
   const avg = [], step = Math.max(1, Math.floor(n / BARS));
   for (let b = 0; b < BARS; b++) {
@@ -446,36 +448,128 @@ async function peaksFromWav(blob) {
   } catch { return { peaks: Array(BARS).fill(0.3), duration: 0 }; }
 }
 
-/* ───────────────────────── player ───────────────────────── */
+/* ───────────────────────── waveform + player ───────────────────────── */
+const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const redrawers = new Set();
+let audioCtx = null;
+
+function fitCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+function bar(ctx, x, y, w, h) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, w / 2); else ctx.rect(x, y, w, h);
+  ctx.fill();
+}
+
+/** Draw the recorded envelope. Bars before the playhead are accent-coloured; bars at the playhead swell with the live level. */
+function drawWave(canvas, peaks, progress, level) {
+  const { ctx, w, h } = fitCanvas(canvas);
+  const bw = 3, n = Math.max(12, Math.floor((w + 3) / (bw + 3)));
+  const gap = n > 1 ? (w - n * bw) / (n - 1) : 0;
+  const base = cssVar("--surface-3"), act = cssVar("--accent");
+  for (let i = 0; i < n; i++) {
+    const from = Math.floor((i / n) * peaks.length), to = Math.max(from + 1, Math.floor(((i + 1) / n) * peaks.length));
+    let v = 0; for (let k = from; k < to; k++) v = Math.max(v, peaks[k] ?? 0);
+    const frac = (i + 0.5) / n;
+    const near = Math.max(0, 1 - Math.abs(frac - progress) * 9);
+    const bh = Math.max(4, Math.min(h, (v + level * near * 0.55) * h * 0.9));
+    ctx.fillStyle = frac <= progress ? act : base;
+    bar(ctx, i * (bw + gap), (h - bh) / 2, bw, bh);
+  }
+}
+
+/** Flowing wave shown while a clip is being generated. Stops by itself once removed from the page. */
+function liveWave(canvas) {
+  let seen = false;
+  const tick = (t) => {
+    if (canvas.isConnected) seen = true; else if (seen) return;
+    const { ctx, w, h } = fitCanvas(canvas);
+    const bw = 3, n = Math.max(12, Math.floor((w + 3) / (bw + 3)));
+    const gap = n > 1 ? (w - n * bw) / (n - 1) : 0;
+    ctx.fillStyle = cssVar("--accent");
+    for (let i = 0; i < n; i++) {
+      const wave = Math.sin(t / 380 + i * 0.32) * 0.5 + 0.5;
+      const wave2 = Math.sin(t / 900 - i * 0.13) * 0.5 + 0.5;
+      const v = 0.14 + 0.86 * (wave * 0.65 + wave2 * 0.35) * (0.55 + 0.45 * Math.sin(i / n * Math.PI));
+      ctx.globalAlpha = 0.28 + 0.72 * wave;
+      bar(ctx, i * (bw + gap), (h - v * h * 0.9) / 2, bw, Math.max(4, v * h * 0.9));
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function levelMeter(audio) {
+  try {
+    audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const src = audioCtx.createMediaElementSource(audio);
+    const an = audioCtx.createAnalyser();
+    an.fftSize = 256;
+    src.connect(an); an.connect(audioCtx.destination);
+    const buf = new Uint8Array(an.fftSize);
+    let smooth = 0;
+    return () => {
+      an.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) { const d = (buf[i] - 128) / 128; sum += d * d; }
+      smooth += (Math.min(1, Math.sqrt(sum / buf.length) * 3.2) - smooth) * 0.25;
+      return smooth;
+    };
+  } catch { return () => 0; }
+}
+
 let activeAudio = null;
 function buildPlayer(url, peaks, duration) {
   const audio = new Audio(url);
   audio.preload = "metadata";
-  const bars = () => peaks.map((p) => h("i", { style: `--h:${Math.round(p * 100)}%` }));
-  const fill = h("div", { class: "fill" }, bars());
-  const wave = h("div", { class: "wave", role: "slider", "aria-label": "Seek", tabindex: "0" }, bars(), fill);
+  const canvas = h("canvas");
+  const wave = h("div", { class: "wave", role: "slider", "aria-label": "Seek", tabindex: "0" }, canvas);
   const btn = h("button", { class: "play-btn", "aria-label": "Play" });
   btn.innerHTML = ICONS.play;
   const time = h("span", { class: "time" }, fmtTime(duration));
-  let raf = 0;
-  const dur = () => (isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration);
-  const paint = () => {
-    wave.style.setProperty("--p", `${Math.min(100, (audio.currentTime / dur()) * 100)}%`);
-    time.textContent = fmtTime(audio.paused && !audio.currentTime ? dur() : dur() - audio.currentTime);
-    if (!audio.paused) raf = requestAnimationFrame(paint);
+  let raf = 0, meter = null, level = 0;
+  const dur = () => (isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration || 1);
+  const draw = () => drawWave(canvas, peaks, Math.min(1, audio.currentTime / dur()), level);
+  const frame = () => {
+    level = meter ? meter() : 0;
+    draw();
+    time.textContent = fmtTime(dur() - audio.currentTime);
+    if (!audio.paused) raf = requestAnimationFrame(frame);
   };
+  const settle = () => { level = 0; draw(); time.textContent = fmtTime(audio.currentTime ? dur() - audio.currentTime : dur()); };
+
   btn.onclick = () => { if (audio.paused) audio.play().catch(() => toast("Couldn't play audio.")); else audio.pause(); };
-  audio.onplay = () => { if (activeAudio && activeAudio !== audio) activeAudio.pause(); activeAudio = audio; btn.innerHTML = ICONS.pause; btn.setAttribute("aria-label", "Pause"); cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
-  audio.onpause = () => { btn.innerHTML = ICONS.play; btn.setAttribute("aria-label", "Play"); cancelAnimationFrame(raf); paint(); };
-  audio.onended = () => { audio.currentTime = 0; paint(); };
-  audio.onloadedmetadata = paint;
-  const seek = (e) => { const r = wave.getBoundingClientRect(); audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur(); paint(); };
+  audio.onplay = () => {
+    if (activeAudio && activeAudio !== audio) activeAudio.pause();
+    activeAudio = audio;
+    meter ||= levelMeter(audio);
+    btn.innerHTML = ICONS.pause; btn.setAttribute("aria-label", "Pause");
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+  };
+  audio.onpause = () => { btn.innerHTML = ICONS.play; btn.setAttribute("aria-label", "Play"); cancelAnimationFrame(raf); settle(); };
+  audio.onended = () => { audio.currentTime = 0; cancelAnimationFrame(raf); settle(); };
+  audio.onloadedmetadata = settle;
+  const seek = (e) => { const r = wave.getBoundingClientRect(); audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur(); if (audio.paused) settle(); };
   let dragging = false;
   wave.onpointerdown = (e) => { dragging = true; wave.setPointerCapture(e.pointerId); seek(e); };
   wave.onpointermove = (e) => { if (dragging) seek(e); };
   wave.onpointerup = () => { dragging = false; };
-  wave.onkeydown = (e) => { if (e.key === "ArrowRight") audio.currentTime += 2; else if (e.key === "ArrowLeft") audio.currentTime -= 2; else if (e.key === " ") { e.preventDefault(); btn.click(); } paint(); };
-  return { el: h("div", { class: "player" }, btn, wave, time), audio };
+  wave.onkeydown = (e) => { if (e.key === "ArrowRight") audio.currentTime += 2; else if (e.key === "ArrowLeft") audio.currentTime -= 2; else if (e.key === " ") { e.preventDefault(); btn.click(); } if (audio.paused) settle(); };
+
+  const el = h("div", { class: "player" }, btn, wave, time);
+  new ResizeObserver(() => { if (audio.paused) draw(); }).observe(canvas);
+  redrawers.add(() => { if (canvas.isConnected && audio.paused) draw(); });
+  return { el, audio };
 }
 
 /* ───────────────────────── history (IndexedDB) ───────────────────────── */
@@ -505,7 +599,9 @@ function aiShell(m, body) { return h("div", { class: "msg-ai" }, logoEl(m, 32), 
 function pendingBubble(m) {
   const lbl = h("span", {}, "Synthesizing…");
   const bar = h("div", { class: "thin-bar", hidden: true }, h("div"));
-  const el = aiShell(m, h("div", { class: "gen" }, h("div", { class: "lbl" }, h("span", { class: "spin" }), lbl), bar, h("div", { class: "shimmer" }), h("div", { class: "shimmer s" })));
+  const canvas = h("canvas");
+  const el = aiShell(m, h("div", { class: "gen" }, h("div", { class: "lbl" }, lbl), canvas, bar));
+  liveWave(canvas);
   el.update = ({ label, step, total }) => {
     if (label) lbl.textContent = label;
     if (total > 1) { bar.hidden = false; bar.firstChild.style.width = `${Math.min(100, ((step || 0) / total) * 100)}%`; }
