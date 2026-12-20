@@ -2,6 +2,7 @@ import { MODELS, getModel, createEngine, fmtBytes } from "./engines.js";
 
 /* ───────────────────────── tiny helpers ───────────────────────── */
 window.__vsReady = true;
+document.getElementById("boot-error")?.classList.remove("show");
 const $ = (id) => document.getElementById(id);
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem("vs." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },

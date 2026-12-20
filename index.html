@@ -10,7 +10,8 @@
 <link rel="icon" href="assets/logos/kitten.webp" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Fonts load without blocking the app: the page renders with system fonts first and swaps when they arrive. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'">
 
 <style>
   :root {
@@ -466,13 +467,14 @@
         return f + " -> " + r.status + " " + (r.headers.get("content-type") || "no content-type");
       }).catch(function (e) { return f + " -> " + e.message; });
     })); }).then(function (lines) {
+      if (window.__vsReady) return;
       show("Voice Studio didn't finish loading",
         "A script did not start. The details below say why. Please include them if you report this.",
         lines.join("\n") + (importErr ? "\n\n" + importErr : "") + (errors.length ? "\n\nErrors:\n" + errors.join("\n") : "") + "\n\n" + location.href + "\n" + navigator.userAgent);
     });
   }
   window.__vsDiagnose = diagnose;
-  setTimeout(function () { if (!window.__vsReady) diagnose(); }, 5000);
+  setTimeout(function () { if (!window.__vsReady) diagnose(); }, 15000);
 })();
 </script>
 <script type="module" src="js/app.js" onerror="window.__vsDiagnose && window.__vsDiagnose()"></script>
