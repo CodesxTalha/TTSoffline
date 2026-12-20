@@ -801,3 +801,20 @@ async function boot() {
 
 window.addEventListener("unhandledrejection", (e) => console.error("Unhandled:", e.reason));
 boot();
+
+/* Offline shell: the service worker keeps the last good copy of the app and refreshes it whenever we're online. */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").then(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    const sendPrune = () => {
+      if (!navigator.onLine || !reg.active) return;
+      const urls = performance.getEntriesByType("resource").map((r) => r.name).concat(location.href);
+      reg.active.postMessage({ type: "prune", urls });
+    };
+    if (document.readyState === "complete") setTimeout(sendPrune, 3000);
+    else addEventListener("load", () => setTimeout(sendPrune, 3000));
+  }).catch(() => {});
+  if (!navigator.onLine) setTimeout(() => toast("You're offline: showing the saved copy. Downloaded models still work."), 600);
+  addEventListener("offline", () => toast("You're offline. Downloaded models still work."));
+  addEventListener("online", () => toast("Back online."));
+}
