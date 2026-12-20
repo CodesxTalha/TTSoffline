@@ -418,6 +418,14 @@ function encodeWav(samples, sr) {
   }
   return new Blob([buf], { type: "audio/wav" });
 }
+/** Trim long leading/trailing silence, keeping a short natural pad. */
+function trimSilence(a, sr, thr = 0.006, pad = 0.12) {
+  let s = 0, e = a.length - 1;
+  while (s < e && Math.abs(a[s]) < thr) s++;
+  while (e > s && Math.abs(a[e]) < thr) e--;
+  const p = Math.round(pad * sr);
+  return a.subarray(Math.max(0, s - p), Math.min(a.length, e + p + 1));
+}
 const BARS = 44;
 function peaksOf(getAbs, n) {
   const out = [], step = Math.max(1, Math.floor(n / BARS));
@@ -575,7 +583,9 @@ async function synthesize(rawText) {
   try {
     const extras = {};
     for (const ex of m.extras) extras[ex.id] = extraValue(m, ex);
-    const { samples, sampleRate } = await eng.speak(text, { voice: state.voice, speed: state.speed, extras }, (p) => pending.update(p));
+    const spoken = await eng.speak(text, { voice: state.voice, speed: state.speed, extras }, (p) => pending.update(p));
+    const sampleRate = spoken.sampleRate;
+    const samples = trimSilence(spoken.samples, sampleRate);
     if (!samples.length) throw new Error("The model returned silence for that text.");
     let peak = 0;
     for (let i = 0; i < samples.length; i += 17) peak = Math.max(peak, Math.abs(samples[i]));
