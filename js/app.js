@@ -7,6 +7,15 @@ const store = {
   get: (k, d) => { try { const v = localStorage.getItem("vs." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem("vs." + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
+/* If the browser kills the tab while a model is loading or generating (iOS does this when memory runs out),
+   the marker survives the reload and tells us which model to blame. */
+const inflight = {
+  set: (id) => { try { sessionStorage.setItem("vs.inflight", id); } catch { /* ignore */ } },
+  clear: () => { try { sessionStorage.removeItem("vs.inflight"); } catch { /* ignore */ } },
+  get: () => { try { return sessionStorage.getItem("vs.inflight"); } catch { return null; } },
+};
+addEventListener("pagehide", (e) => { if (!e.persisted) inflight.clear(); });
+
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -379,6 +388,7 @@ async function loadCurrent() {
   const id = state.modelId, m = model(), eng = engine();
   const token = ++state.loadToken;
   setStatus({ kind: "loading", message: "Preparing…" });
+  inflight.set(id);
   try {
     const voices = await eng.load(
       (message) => { if (token === state.loadToken && state.status.kind === "loading") { state.status.message = message; const s = $("status-card").querySelector(".s"); if (s) s.textContent = message; } },
@@ -388,8 +398,10 @@ async function loadCurrent() {
     const saved = store.get(`voice.${id}`, null);
     state.voice = state.voices.find((v) => v.id === saved)?.id || state.voices.find((v) => v.id === m.defaults.voice)?.id || state.voices[0]?.id || null;
     state.installed.set(id, true);
+    inflight.clear();
     setStatus({ kind: "ready" });
   } catch (err) {
+    inflight.clear();
     if (token !== state.loadToken) return;
     console.error(err);
     setStatus({ kind: "error", message: friendly(err) });
@@ -695,6 +707,7 @@ async function synthesize(rawText) {
   if (state.status.kind !== "ready") return toast("Download and start a model first.");
   const m = model(), eng = engine();
   state.busy = true;
+  inflight.set(m.id);
   updateChips();
 
   const userEl = userBubble(text);
@@ -741,6 +754,7 @@ async function synthesize(rawText) {
     if (rawText == null && !$("input").value) { $("input").value = text; autosize(); }
     scrollDown();
   } finally {
+    inflight.clear();
     state.busy = false;
     updateChips();
   }
@@ -782,7 +796,19 @@ async function boot() {
   // Which models are already on this device?
   await Promise.all(MODELS.map(async (m) => state.installed.set(m.id, await getEngine(m.id).isInstalled().catch(() => false))));
 
-  const saved = store.get("model", null);
+  let saved = store.get("model", null);
+  const crashed = inflight.get();
+  if (crashed && getModel(crashed)) {
+    inflight.clear();
+    const lite = "kitten-nano";
+    if (crashed !== lite) {
+      saved = lite;
+      store.set("model", lite);
+      setTimeout(() => toast(`${getModel(crashed).title} ran out of memory on this device and the page restarted. Switched to Kitten Nano, which is much lighter.`, 8000), 800);
+    } else {
+      setTimeout(() => toast("The page restarted while generating. Close other tabs or apps and try a shorter text.", 8000), 800);
+    }
+  }
   const first = getModel(saved) ? saved : MODELS.find((m) => state.installed.get(m.id))?.id || "kitten-nano";
   await selectModel(first, { initial: true });
 
