@@ -113,16 +113,20 @@ applyTheme();
 let openMenu = null;
 function setMenu(name) {
   openMenu = name;
-  const models = name === "models", settings = name === "settings";
+  const models = name === "models", settings = name === "settings", storageOpen = name === "storage";
   $("model-menu").classList.toggle("open", models);
   $("settings-sheet").classList.toggle("open", settings);
+  $("storage-sheet").classList.toggle("open", storageOpen);
+  $("storage-btn").setAttribute("aria-expanded", storageOpen);
   $("model-btn").setAttribute("aria-expanded", models);
   $("settings-btn").setAttribute("aria-expanded", settings);
   $("scrim").hidden = !name;
-  $("scrim").className = "scrim" + (settings ? " dim-mobile" : "");
+  $("scrim").className = "scrim" + (settings || storageOpen ? " dim-mobile" : "");
   if (models) { openFamily = null; renderModelMenu(); }
   if (settings) renderSettings();
+  if (storageOpen) { renderStorage(); refreshStorage(); }
 }
+$("storage-btn").onclick = () => setMenu(openMenu === "storage" ? null : "storage");
 $("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
 $("settings-btn").onclick = () => setMenu(openMenu === "settings" ? null : "settings");
 $("voice-chip").onclick = () => setMenu("settings");
@@ -265,6 +269,69 @@ function renderSettings() {
 }
 
 /* ───────────────────────── top bar / composer chips ───────────────────────── */
+/* ───────────────────────── storage meter ───────────────────────── */
+const RESERVE = 30_000_000;   // below this much free space we stop generating
+const storage = { usage: 0, quota: 0, free: 0, clips: 0, known: false, locked: false };
+
+async function refreshStorage() {
+  if (!navigator.storage?.estimate) return;
+  try {
+    const { usage = 0, quota = 0 } = await navigator.storage.estimate();
+    storage.usage = usage; storage.quota = quota; storage.free = Math.max(0, quota - usage);
+    storage.clips = state.history.reduce((n, it) => n + (it.audioBlob?.size || 0), 0);
+    storage.known = quota > 0;
+    storage.locked = storage.known && storage.free < RESERVE;
+  } catch { return; }
+  const btn = $("storage-btn");
+  if (!storage.known) return;
+  btn.hidden = false;
+  const frac = storage.locked ? 1 : Math.min(1, storage.usage / storage.quota);
+  $("storage-arc").style.strokeDashoffset = String(53.41 * (1 - Math.max(0.015, frac)));
+  btn.classList.toggle("full", storage.locked);
+  btn.classList.toggle("warn", !storage.locked && frac >= 0.85);
+  btn.title = storage.locked ? "Storage full" : `${fmtBytes(storage.free)} free`;
+  updateChips();
+  if (openMenu === "storage") renderStorage();
+}
+
+function renderStorage() {
+  const sheet = $("storage-sheet");
+  sheet.replaceChildren();
+  if (!storage.known) { sheet.append(h("h3", {}, "Storage"), h("div", { class: "st-sub", style: "padding:6px 14px 12px" }, "This browser doesn't report storage.")); return; }
+  const models = MODELS.filter((m) => state.installed.get(m.id));
+  const modelBytes = models.reduce((n, m) => n + m.size, 0);
+  const other = Math.max(0, storage.usage - modelBytes - storage.clips);
+  const pct = (n) => `${Math.min(100, (n / storage.quota) * 100)}%`;
+  sheet.append(
+    h("h3", {}, "Storage on this device"),
+    h("div", { class: "st-head" },
+      h("div", { class: "st-big" }, storage.locked ? "Storage full" : `${fmtBytes(storage.free)} free`),
+      h("div", { class: "st-sub" }, `${fmtBytes(storage.usage)} used of ${fmtBytes(storage.quota)} the browser allows`)),
+    h("div", { class: "st-bar" },
+      h("i", { style: `width:${pct(modelBytes)};background:var(--accent)` }),
+      h("i", { style: `width:${pct(storage.clips)};background:var(--ok)` }),
+      h("i", { style: `width:${pct(other)};background:var(--surface-3)` })),
+    stRow("var(--accent)", "Voice models", modelBytes),
+    stRow("var(--ok)", "Saved clips", storage.clips),
+    stRow("var(--surface-3)", "App files & other", other));
+  if (storage.locked) sheet.append(h("div", { class: "st-note" }, `Not enough space left to generate. Remove a model or clear saved clips (at least ${fmtBytes(RESERVE)} must be free).`));
+  if (state.history.some((it) => it.audioBlob)) sheet.append(stBtn("Clear saved clips", async () => { await clearAll(); await refreshStorage(); }));
+  for (const m of models) sheet.append(stBtn(`Remove ${m.short} · ${fmtBytes(m.size)}`, async () => { await removeModel(m.id); await refreshStorage(); }));
+}
+function stRow(color, label, bytes) {
+  return h("div", { class: "st-row" }, h("span", { class: "dotc", style: `background:${color}` }), h("span", {}, label), h("span", { class: "v" }, fmtBytes(bytes)));
+}
+function stBtn(label, fn) {
+  const b = h("button", { class: "st-btn" }, label);
+  let armed = 0;
+  b.onclick = () => {
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.classList.remove("sure"); b.textContent = label; }, 3000); b.classList.add("sure"); b.textContent = "Tap again to confirm"; return; }
+    clearTimeout(armed); fn();
+  };
+  return b;
+}
+try { navigator.storage?.persist?.(); } catch { /* ignore */ }
+
 function updateChips() {
   const m = model();
   const pill = $("pill-logo");
@@ -282,7 +349,7 @@ function updateChips() {
   $("voice-chip-label").textContent = parts.length ? parts.join(" · ") : "Options";
 
   $("hero-logo").replaceChildren(logoEl(m, 52));
-  $("send").disabled = !(state.status.kind === "ready" && !state.busy && $("input").value.trim());
+  $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
   $("input").placeholder = state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : `Download ${m.short} to start`;
 }
 
@@ -410,6 +477,10 @@ async function loadCurrent() {
 
 async function startDownload() {
   if (isDownloading()) return;
+  await refreshStorage();
+  if (storage.known && model().size * 1.1 > storage.free) {
+    return toast(`Not enough space: ${model().short} needs about ${fmtBytes(model().size)} and only ${fmtBytes(storage.free)} is free.`, 6000);
+  }
   const id = state.modelId, eng = engine();
   state.abort = new AbortController();
   setStatus({ kind: "downloading", pct: 0, loaded: 0, total: model().size, label: "Connecting…" });
@@ -421,6 +492,7 @@ async function startDownload() {
     }, state.abort.signal);
     state.installed.set(id, true);
     state.abort = null;
+    refreshStorage();
     if (id === state.modelId) await loadCurrent();
   } catch (err) {
     state.abort = null;
@@ -438,6 +510,7 @@ async function removeModel(id) {
   state.installed.set(id, false);
   if (id === state.modelId) { state.voices = []; state.voice = null; ++state.loadToken; setStatus({ kind: "none" }); }
   toast(`${getModel(id).short} removed from this device.`);
+  refreshStorage();
 }
 
 function friendly(err) {
@@ -705,6 +778,8 @@ async function synthesize(rawText) {
   const text = (rawText ?? $("input").value).trim();
   if (!text || state.busy) return;
   if (state.status.kind !== "ready") return toast("Download and start a model first.");
+  await refreshStorage();
+  if (storage.locked) return toast("Storage is full. Free some space (tap the ring at the top) to keep generating.", 5000);
   const m = model(), eng = engine();
   state.busy = true;
   inflight.set(m.id);
@@ -756,6 +831,7 @@ async function synthesize(rawText) {
   } finally {
     inflight.clear();
     state.busy = false;
+    refreshStorage();
     updateChips();
   }
 }
@@ -823,6 +899,7 @@ async function boot() {
   setHero();
   if (hist.length) scrollDown();
   autosize();
+  refreshStorage();
 }
 
 window.addEventListener("unhandledrejection", (e) => console.error("Unhandled:", e.reason));

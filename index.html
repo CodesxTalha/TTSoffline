@@ -118,7 +118,24 @@
   }
   .menu.open { opacity: 1; visibility: visible; transform: none; }
   #model-menu { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); left: 12px; width: min(400px, calc(100vw - 24px)); padding: 8px; }
-  #settings-sheet { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); right: 12px; width: min(380px, calc(100vw - 24px)); transform-origin: top right; padding: 6px 6px 10px; }
+  #settings-sheet, #storage-sheet { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); right: 12px; width: min(380px, calc(100vw - 24px)); transform-origin: top right; padding: 6px 6px 10px; }
+  .ring-btn svg circle { fill: none; stroke-width: 2.6; }
+  .ring-btn .trk { stroke: var(--surface-3); }
+  .ring-btn .arc { stroke: var(--muted); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .5s ease, stroke .2s; }
+  .ring-btn.warn .arc { stroke: var(--warn); }
+  .ring-btn.full .arc { stroke: var(--danger); }
+  .st-head { padding: 6px 14px 2px; }
+  .st-big { font-size: 26px; font-weight: 500; letter-spacing: -.02em; }
+  .st-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .st-bar { height: 8px; border-radius: 4px; background: var(--surface-2); margin: 14px 14px 6px; overflow: hidden; display: flex; }
+  .st-bar > i { display: block; height: 100%; transition: width .4s; }
+  .st-row { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 13.5px; }
+  .st-row .dotc { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .st-row .v { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .st-note { margin: 8px 14px 4px; padding: 10px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.4; }
+  .st-btn { margin: 4px 8px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13.5px; font-weight: 500; width: calc(100% - 16px); text-align: left; }
+  .st-btn:hover { background: var(--surface-3); }
+  .st-btn.sure { background: var(--danger); color: var(--bg); }
   .menu h3 { font-size: 12px; font-weight: 500; color: var(--muted); padding: 10px 12px 6px; letter-spacing: .02em; }
 
   .model-row {
@@ -289,12 +306,12 @@
     .dock { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); }
     .fine .long { display: none; }
     #model-menu { left: 8px; width: calc(100vw - 16px); }
-    #settings-sheet {
+    #settings-sheet, #storage-sheet {
       top: auto; bottom: 0; right: 0; left: 0; width: 100%; border-radius: 28px 28px 0 0; transform: translateY(100%);
       max-height: 86dvh; padding-bottom: calc(14px + env(safe-area-inset-bottom)); transform-origin: bottom;
     }
-    #settings-sheet.open { transform: none; }
-    #settings-sheet::before { content: ""; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--surface-3); margin: 8px auto 4px; }
+    #settings-sheet.open, #storage-sheet.open { transform: none; }
+    #settings-sheet::before, #storage-sheet::before { content: ""; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--surface-3); margin: 8px auto 4px; }
     .scrim.dim-mobile { background: rgba(0,0,0,.4); }
     .toast { bottom: calc(150px + env(safe-area-inset-bottom)); }
   }
@@ -311,6 +328,9 @@
       <svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     <div class="spacer"></div>
+    <button class="icon-btn ring-btn" id="storage-btn" hidden title="Storage" aria-label="Storage" aria-haspopup="dialog" aria-expanded="false" aria-controls="storage-sheet">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="trk" cx="12" cy="12" r="8.5"/><circle class="arc" id="storage-arc" cx="12" cy="12" r="8.5" stroke-dasharray="53.41" stroke-dashoffset="53.41"/></svg>
+    </button>
     <button class="icon-btn" id="clear-btn" title="Clear conversation" aria-label="Clear conversation">
       <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>
     </button>
@@ -355,6 +375,7 @@
 
   <div class="menu" id="model-menu" role="listbox" aria-label="Models"></div>
   <div class="menu" id="settings-sheet" role="dialog" aria-label="Settings"></div>
+  <div class="menu" id="storage-sheet" role="dialog" aria-label="Storage"></div>
   <div class="toast" id="toast" role="status"></div>
 </div>
 
