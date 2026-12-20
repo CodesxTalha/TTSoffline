@@ -428,13 +428,14 @@ function trimSilence(a, sr, thr = 0.006, pad = 0.12) {
 }
 const BARS = 44;
 function peaksOf(getAbs, n) {
-  const out = [], step = Math.max(1, Math.floor(n / BARS));
+  const avg = [], step = Math.max(1, Math.floor(n / BARS));
   for (let b = 0; b < BARS; b++) {
     let sum = 0, c = 0;
     for (let i = b * step; i < Math.min(n, (b + 1) * step); i++) { sum += getAbs(i); c++; }
-    out.push(Math.max(0.1, Math.min(1, (sum / (c || 1)) * 4.2)));
+    avg.push(sum / (c || 1));
   }
-  return out;
+  const max = Math.max(...avg, 1e-6);
+  return avg.map((v) => Math.max(0.12, Math.min(1, Math.pow(v / max, 0.65))));
 }
 const peaksFromFloat = (f) => peaksOf((i) => Math.abs(f[i]), f.length);
 async function peaksFromWav(blob) {
