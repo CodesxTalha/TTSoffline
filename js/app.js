@@ -70,7 +70,7 @@ const fmtEta = (s) => (s == null ? "" : s < 60 ? `${Math.ceil(s)}s left` : `${Ma
 function brandEl(size = 32) {
   const el = document.createElement("span");
   el.style.cssText = `display:inline-flex;--s:${size}px`;
-  el.innerHTML = `<svg class="brand" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="bcap"><rect x="392" y="190" width="240" height="370" rx="120"/></clipPath></defs><rect class="t" width="1024" height="1024" rx="232"/><rect class="d" x="392" y="190" width="240" height="370" rx="120"/><g class="t" clip-path="url(#bcap)"><rect x="380" y="338" width="264" height="30"/><rect x="380" y="414" width="264" height="30"/></g><g class="p" fill="none" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"><path d="M300 436V462A212 212 0 0 0 724 462V436"/><path d="M512 674V790"/><path d="M404 806H620"/></g></svg>`;
+  el.innerHTML = `<svg class="brand" viewBox="262 180 500 664" aria-hidden="true"><defs><mask id="bmask"><rect x="262" y="180" width="500" height="664" fill="#fff"/><rect x="380" y="338" width="264" height="30" fill="#000"/><rect x="380" y="414" width="264" height="30" fill="#000"/></mask></defs><rect class="d" x="392" y="190" width="240" height="370" rx="120" mask="url(#bmask)"/><g class="p" fill="none" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"><path d="M300 436V462A212 212 0 0 0 724 462V436"/><path d="M512 674V790"/><path d="M404 806H620"/></g></svg>`;
   return el;
 }
 
