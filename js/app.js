@@ -66,12 +66,11 @@ function confirmTap(btn, label, action) {
 const fmtTime = (s) => (!isFinite(s) || s < 0 ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
 const fmtEta = (s) => (s == null ? "" : s < 60 ? `${Math.ceil(s)}s left` : `${Math.ceil(s / 60)} min left`);
 
-const PEBBLE = "M440 300C615 290 705 435 695 577C685 740 562 840 420 830C268 820 182 697 192 553C202 413 298 305 440 300Z", PEBBLE_SM = "M712 150C798 145 856 214 851 294C846 379 782 436 705 431C630 426 576 366 581 290C586 216 636 154 712 150Z";
 /** The app's own mark. Model logos only appear where a specific model is meant (picker, downloads, settings). */
 function brandEl(size = 32) {
   const el = document.createElement("span");
   el.style.cssText = `display:inline-flex;--s:${size}px`;
-  el.innerHTML = `<svg class="brand" viewBox="0 0 1024 1024" aria-hidden="true"><rect class="t" width="1024" height="1024" rx="232"/><g transform="translate(512 512) translate(-521 -487)"><path class="d" d="${PEBBLE}"/><path class="m" stroke-width="58" stroke-linejoin="round" d="${PEBBLE_SM}"/></g></svg>`;
+  el.innerHTML = `<svg class="brand" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="bcap"><rect x="392" y="190" width="240" height="370" rx="120"/></clipPath></defs><rect class="t" width="1024" height="1024" rx="232"/><rect class="d" x="392" y="190" width="240" height="370" rx="120"/><g class="t" clip-path="url(#bcap)"><rect x="380" y="338" width="264" height="30"/><rect x="380" y="414" width="264" height="30"/></g><g class="p" fill="none" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"><path d="M300 436V462A212 212 0 0 0 724 462V436"/><path d="M512 674V790"/><path d="M404 806H620"/></g></svg>`;
   return el;
 }
 
