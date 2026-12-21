@@ -408,7 +408,8 @@ function renderVoiceChip() {
   if (!m.noSpeed && Math.abs(state.speed - 1) > 0.001) extra.push(`${+state.speed.toFixed(2)}×`);
   const lang = m.extras.find((e) => e.id === "lang");
   if (lang) extra.push(String(extraValue(m, lang)).toUpperCase());
-  chip.replaceChildren(h("span", { class: "nm" }, v ? v.name : "Voice"), extra.length ? h("span", { class: "x" }, `· ${extra.join(" · ")}`) : null);
+  chip.replaceChildren(h("span", { class: "nm" }, v ? v.name : "Voice"));
+  if (extra.length) chip.append(h("span", { class: "x" }, `· ${extra.join(" · ")}`));
   if (many) chip.insertAdjacentHTML("beforeend", CHEV);
   chip.classList.toggle("idle", !ready);
   chip.title = many ? "Choose a voice" : "Voice settings";
