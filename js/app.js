@@ -66,6 +66,15 @@ function confirmTap(btn, label, action) {
 const fmtTime = (s) => (!isFinite(s) || s < 0 ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
 const fmtEta = (s) => (s == null ? "" : s < 60 ? `${Math.ceil(s)}s left` : `${Math.ceil(s / 60)} min left`);
 
+const UPATH = "M307 258H410V560A102 102 0 0 0 614 560V258H717V560A205 205 0 0 1 307 560Z";
+/** The app's own mark. Model logos only appear where a specific model is meant (picker, downloads, settings). */
+function brandEl(size = 32) {
+  const el = document.createElement("span");
+  el.style.cssText = `display:inline-flex;--s:${size}px`;
+  el.innerHTML = `<svg class="brand" viewBox="0 0 1024 1024" aria-hidden="true"><rect class="t" width="1024" height="1024" rx="232"/><g transform="translate(512 512) scale(1.28) translate(-512 -511)"><path class="u" d="${UPATH}"/><circle class="d" cx="512" cy="312" r="55"/></g></svg>`;
+  return el;
+}
+
 function logoEl(model, size = 32, dot = null) {
   const el = h("span", { class: "logo", style: `--s:${size}px;${model?.logoBg ? `background:${model.logoBg}` : ""}` });
   if (model?.logo) el.append(h("img", { src: model.logo, alt: "", draggable: "false" }));
@@ -418,14 +427,13 @@ function renderVoiceChip() {
 function updateChips() {
   const m = model();
   const pill = $("pill-logo");
-  const dot = state.status.kind === "ready" ? "ready" : state.status.kind === "none" ? null : "busy";
-  pill.replaceChildren(logoEl(m, 32, dot));
+  pill.replaceChildren(brandEl(30));
   $("pill-name").textContent = m.short;
-  document.title = `${m.short} · Voice Studio`;
+  document.title = `Utter · ${m.short}`;
 
   renderVoiceChip();
 
-  $("hero-logo").replaceChildren(logoEl(m, 52));
+  $("hero-logo").replaceChildren(brandEl(56));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
   $("input").placeholder = state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
 }

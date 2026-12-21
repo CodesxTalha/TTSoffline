@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" content="#fbfaf8" />
-<title>Voice Studio · On-device text to speech</title>
+<title>Utter · On-device text to speech</title>
 <meta name="description" content="Chat with a voice. Download a model once and generate speech entirely in your browser, with no server and no account." />
-<link rel="icon" href="assets/logos/kitten.webp" />
+<link rel="icon" href="assets/brand/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="application-name" content="Utter" />
+<meta name="apple-mobile-web-app-title" content="Utter" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Fonts load without blocking the app: the page renders with system fonts first and swaps when they arrive. -->
@@ -97,6 +101,11 @@
     white-space: nowrap;
   }
 
+  /* ── brand mark: tile follows the theme (ink tile / paper U), dot stays vermilion ── */
+  .brand { width: var(--s, 32px); height: var(--s, 32px); border-radius: 23%; flex-shrink: 0; display: block; }
+  .brand .t { fill: var(--text); } .brand .u { fill: var(--bg); } .brand .d { fill: #e2531f; }
+  .wordmark { font-weight: 600; letter-spacing: -.03em; }
+  .wordmark i { font-style: normal; color: #e2531f; }
   /* ── logos: rounded-square tile in each mark's own background colour, mark inset for breathing room ── */
   .logo {
     width: var(--s, 32px); height: var(--s, 32px); border-radius: 28%; flex-shrink: 0; position: relative;
@@ -439,14 +448,14 @@
 
 <div id="boot-error" role="alert">
   <div class="box">
-    <h2 id="be-title">Voice Studio can't start</h2>
+    <h2 id="be-title">Utter can't start</h2>
     <p id="be-text"></p>
     <code id="be-code" hidden></code>
     <div style="display:flex;gap:8px;margin-top:16px"><button class="btn" onclick="location.reload()">Reload</button><button class="btn tonal" onclick="document.getElementById('boot-error').classList.remove('show')">Dismiss</button></div>
   </div>
 </div>
 
-<noscript><p style="padding:24px;font-family:sans-serif">Voice Studio needs JavaScript.</p></noscript>
+<noscript><p style="padding:24px;font-family:sans-serif">Utter needs JavaScript.</p></noscript>
 
 <!-- Classic script on purpose: it still runs when the module below can't (e.g. page opened as a file). -->
 <script>
@@ -486,7 +495,7 @@
       }).catch(function (e) { return f + " -> " + e.message; });
     })); }).then(function (lines) {
       if (window.__vsReady) return;
-      show("Voice Studio didn't finish loading",
+      show("Utter didn't finish loading",
         "A script did not start. The details below say why. Please include them if you report this.",
         lines.join("\n") + "\n\nt=" + Math.round(performance.now()) + "ms state=" + document.readyState + " sw=" + (navigator.serviceWorker && navigator.serviceWorker.controller ? "on" : "off") + (importErr ? "\n\n" + importErr : "") + (errors.length ? "\n\nErrors:\n" + errors.join("\n") : "") + "\n\n" + location.href + "\n" + navigator.userAgent);
     });

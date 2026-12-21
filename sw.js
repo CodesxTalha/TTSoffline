@@ -1,11 +1,11 @@
-/* Voice Studio app-shell cache.
+/* Utter app-shell cache.
  * Online  -> always fetch fresh from the network and store the new copy over the old one.
  * Offline -> serve the last saved copy, so the page and its scripts still open.
  * Model weights live in their own cache (voice-studio-v2) and are never touched here. */
 const SHELL = "vs-shell";
 const CORE = ["./", "index.html", "js/app.js", "js/engines.js", "js/inflect-frontend.js",
   "engines/ort-worker.js", "engines/supertonic-worker.js", "engines/tinyvoca-worker.js", "engines/inflect-worker.js",
-  "assets/logos/kitten.webp", "assets/logos/kokoro.webp", "assets/logos/gradium.webp", "assets/logos/supertone.webp",
+  "manifest.webmanifest", "assets/brand/icon.svg", "assets/brand/icon-192.png", "assets/brand/apple-touch-icon.png", "assets/logos/kitten.webp", "assets/logos/kokoro.webp", "assets/logos/gradium.webp", "assets/logos/supertone.webp",
   "assets/logos/tiny-voca.svg", "assets/logos/inflect.svg"];
 const CDN = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 const PROTECTED = ["/vendor/", "/engines/"]; // loaded lazily, so never pruned just for being unused this visit

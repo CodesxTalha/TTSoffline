@@ -1,0 +1,16 @@
+{
+  "name": "Utter",
+  "short_name": "Utter",
+  "description": "On-device text to speech. Everything runs privately in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#141312",
+  "theme_color": "#141312",
+  "icons": [
+    { "src": "assets/brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/brand/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/brand/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/brand/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
