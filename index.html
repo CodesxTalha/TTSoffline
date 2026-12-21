@@ -334,25 +334,14 @@
   .chip { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; border: 0; max-width: 46vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: transparent; }
   .chip:hover { background: var(--hover); color: var(--text); }
   .chip .icon { width: 16px; height: 16px; }
-  /* voice selector on the chat bar */
-  .vchip { height: 36px; padding: 0 10px 0 4px; border-radius: 18px; display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); max-width: min(62vw, 300px); transition: background .15s, opacity .2s; }
-  .vchip:hover { background: var(--surface-3); }
-  .vchip[aria-expanded="true"] { background: var(--accent-soft); }
-  .vchip.idle { opacity: .55; }
-  .vchip .av { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 600; }
-  .vchip[aria-expanded="true"] .av { background: var(--accent); color: var(--accent-ink); }
-  .vchip .av .eq { display: flex; gap: 2px; align-items: center; height: 12px; }
-  .vchip .av .eq i { width: 2.5px; border-radius: 2px; background: currentColor; animation: eq .9s ease-in-out infinite; }
-  .vchip .av .eq i:nth-child(2) { animation-delay: -.3s; } .vchip .av .eq i:nth-child(3) { animation-delay: -.6s; }
-  @keyframes eq { 0%, 100% { height: 4px; } 50% { height: 12px; } }
-  .vchip .nm { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.15; text-align: left; }
-  .vchip .nm b { font-size: 13.5px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .vchip .nm small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .vchip .tagx { font-family: var(--mono); font-size: 11px; color: var(--text); background: var(--bg); padding: 2px 7px; border-radius: 8px; flex-shrink: 0; }
+  /* voice selector on the chat bar: plain text + chevron, like a model picker */
+  .vchip { height: 32px; padding: 0 8px 0 10px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; background: transparent; max-width: min(60vw, 280px); font-size: 13.5px; font-weight: 500; color: var(--text); transition: background .15s, opacity .2s; }
+  .vchip:hover, .vchip[aria-expanded="true"] { background: var(--hover); }
+  .vchip.idle { opacity: .5; }
+  .vchip .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vchip .x { color: var(--muted); font-weight: 400; white-space: nowrap; }
   .vchip .chev { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; transition: transform .2s; }
   .vchip[aria-expanded="true"] .chev { transform: rotate(180deg); }
-  .vp-row .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; flex-shrink: 0; }
-  .vp-row[aria-selected="true"] .av { background: var(--accent); color: var(--accent-ink); }
   .counter { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--faint); padding-right: 6px; }
   .send { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex-shrink: 0; transition: opacity .15s, transform .1s; }
   .send:disabled { background: var(--surface-3); color: var(--faint); }
