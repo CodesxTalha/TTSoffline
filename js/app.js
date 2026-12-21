@@ -66,12 +66,12 @@ function confirmTap(btn, label, action) {
 const fmtTime = (s) => (!isFinite(s) || s < 0 ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
 const fmtEta = (s) => (s == null ? "" : s < 60 ? `${Math.ceil(s)}s left` : `${Math.ceil(s / 60)} min left`);
 
-const UPATH = "M307 258H410V560A102 102 0 0 0 614 560V258H717V560A205 205 0 0 1 307 560Z";
+const PEBBLE = "M440 300C615 290 705 435 695 577C685 740 562 840 420 830C268 820 182 697 192 553C202 413 298 305 440 300Z", PEBBLE_SM = "M712 150C798 145 856 214 851 294C846 379 782 436 705 431C630 426 576 366 581 290C586 216 636 154 712 150Z";
 /** The app's own mark. Model logos only appear where a specific model is meant (picker, downloads, settings). */
 function brandEl(size = 32) {
   const el = document.createElement("span");
   el.style.cssText = `display:inline-flex;--s:${size}px`;
-  el.innerHTML = `<svg class="brand" viewBox="0 0 1024 1024" aria-hidden="true"><rect class="t" width="1024" height="1024" rx="232"/><g transform="translate(512 512) scale(1.28) translate(-512 -511)"><path class="u" d="${UPATH}"/><circle class="d" cx="512" cy="312" r="55"/></g></svg>`;
+  el.innerHTML = `<svg class="brand" viewBox="0 0 1024 1024" aria-hidden="true"><rect class="t" width="1024" height="1024" rx="232"/><g transform="translate(512 512) translate(-521 -487)"><path class="d" d="${PEBBLE}"/><path class="m" stroke-width="58" stroke-linejoin="round" d="${PEBBLE_SM}"/></g></svg>`;
   return el;
 }
 
@@ -429,7 +429,7 @@ function updateChips() {
   const pill = $("pill-logo");
   pill.replaceChildren(brandEl(30));
   $("pill-name").textContent = m.short;
-  document.title = `Utter · ${m.short}`;
+  document.title = `Pebble · ${m.short}`;
 
   renderVoiceChip();
 

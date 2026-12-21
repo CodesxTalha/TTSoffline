@@ -1,6 +1,6 @@
 {
-  "name": "Utter",
-  "short_name": "Utter",
+  "name": "Pebble",
+  "short_name": "Pebble",
   "description": "On-device text to speech. Everything runs privately in your browser.",
   "start_url": "./",
   "scope": "./",

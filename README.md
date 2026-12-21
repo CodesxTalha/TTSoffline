@@ -1,4 +1,4 @@
-# Utter
+# Pebble
 
 A chat-style, fully on-device text-to-speech player. Pick a model, download it once (live progress),
 then generate speech in the browser. Nothing is uploaded.
