@@ -119,6 +119,7 @@ function setMenu(name) {
   $("settings-sheet").classList.toggle("open", settings);
   $("storage-sheet").classList.toggle("open", storageOpen);
   $("voice-pop").classList.toggle("open", voiceOpen);
+  $("voice-chip").setAttribute("aria-expanded", voiceOpen);
   $("storage-btn").setAttribute("aria-expanded", storageOpen);
   $("model-btn").setAttribute("aria-expanded", models);
   $("settings-btn").setAttribute("aria-expanded", settings);
@@ -213,7 +214,7 @@ function renderVoicePop() {
     for (const v of list) {
       const row = h("button", { class: "vp-row", role: "option", "aria-selected": v.id === state.voice,
         onclick: () => { state.voice = v.id; store.set(`voice.${m.id}`, v.id); updateChips(); renderVoicePop(); } },
-        h("span", {}, v.name));
+        h("span", { class: "av" }, initial(v.name)), h("span", {}, v.name));
       row.insertAdjacentHTML("beforeend", '<svg class="icon ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
       pop.append(row);
     }
@@ -395,6 +396,32 @@ async function deleteShell() {
 }
 try { navigator.storage?.persist?.(); } catch { /* ignore */ }
 
+const CHEV = '<svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+const initial = (name) => (name || "?").replace(/[^A-Za-z0-9]/g, "").charAt(0).toUpperCase() || "•";
+
+/** The chat-bar voice selector reflects what's going on: loading, ready, generating, current voice and tweaks. */
+function renderVoiceChip() {
+  const m = model(), chip = $("voice-chip");
+  const v = state.voices.find((x) => x.id === state.voice);
+  const ready = state.status.kind === "ready";
+  const many = state.voices.length > 1;
+  const av = h("span", { class: "av" });
+  if (state.busy) av.append(h("span", { class: "eq" }, h("i"), h("i"), h("i")));
+  else av.textContent = v ? initial(v.name) : "";
+  if (!v) av.innerHTML = state.busy ? av.innerHTML : '<svg class="icon" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4"/></svg>';
+  const name = v ? v.name : ready ? "Default voice" : isDownloading() ? "Downloading…" : state.status.kind === "loading" ? "Loading voices…" : "Voice";
+  const sub = state.busy ? "Generating…" : v ? (v.group && v.group !== "Voices" ? v.group : many ? `${state.voices.length} voices` : m.short) : m.short;
+  const tweaks = [];
+  if (!m.noSpeed && Math.abs(state.speed - 1) > 0.001) tweaks.push(`${+state.speed.toFixed(2)}×`);
+  const lang = m.extras.find((e) => e.id === "lang");
+  if (lang) tweaks.push(String(extraValue(m, lang)).toUpperCase());
+  chip.replaceChildren(av, h("span", { class: "nm" }, h("b", {}, name), h("small", {}, sub)),
+    ...tweaks.map((t) => h("span", { class: "tagx" }, t)));
+  if (many) chip.insertAdjacentHTML("beforeend", CHEV);
+  chip.classList.toggle("idle", !ready);
+  chip.title = many ? "Choose a voice" : "Voice settings";
+}
+
 function updateChips() {
   const m = model();
   const pill = $("pill-logo");
@@ -403,13 +430,7 @@ function updateChips() {
   $("pill-name").textContent = m.short;
   document.title = `${m.short} · Voice Studio`;
 
-  const v = state.voices.find((x) => x.id === state.voice);
-  const parts = [];
-  if (v) parts.push(v.name);
-  if (!m.noSpeed && state.speed !== 1) parts.push(`${state.speed.toFixed(2)}×`);
-  const lang = m.extras.find((e) => e.id === "lang");
-  if (lang) parts.push(extraValue(m, lang).toUpperCase());
-  $("voice-chip-label").textContent = parts.length ? parts.join(" · ") : "Voice";
+  renderVoiceChip();
 
   $("hero-logo").replaceChildren(logoEl(m, 52));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
