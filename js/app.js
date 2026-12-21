@@ -425,8 +425,6 @@ function renderVoiceChip() {
 
 function updateChips() {
   const m = model();
-  const pill = $("pill-logo");
-  pill.replaceChildren(brandEl(30));
   $("pill-name").textContent = m.short;
   document.title = `Pebble · ${m.short}`;
 
