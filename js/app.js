@@ -564,13 +564,7 @@ function renderStatus() {
   card.hidden = false;
   card.innerHTML = "";
 
-  if (!m) {
-    card.append(h("div", { class: "status-top" }, h("span", { class: "dl-btn", style: "pointer-events:none", html: ICONS.download }),
-      h("div", { class: "txt" }, h("div", { class: "h" }, dl.active ? "Downloading your first model…" : "No voice model on this device yet"),
-        h("div", { class: "s" }, dl.active ? "You can keep browsing. It starts by itself when it's done." : "Pick one to download once. It's saved in your browser and works offline afterwards.")),
-      h("button", { class: "btn", onclick: () => setMenu("models") }, "Browse models")));
-    return;
-  }
+  if (!m) { card.hidden = true; return; }   // nothing selected: the top-left pill is the only prompt
 
   if (s.kind === "none") {
     card.append(h("div", { class: "status-top" }, logoEl(m, 40),
@@ -657,7 +651,7 @@ async function selectModel(id, { initial = false } = {}) {
   updateChips();
   if (installed && initial && state.holdAutoload === id) setStatus({ kind: "paused" });
   else if (installed) await loadCurrent();
-  else setStatus({ kind: "none" });
+  else { state.modelId = null; setStatus({ kind: "nomodel" }); }
 }
 
 async function loadCurrent() {
