@@ -182,6 +182,19 @@
   .st-btn.sure { background: var(--danger); color: var(--bg); }
 
   /* ── voice picker (opens from the chat bar) ── */
+  #dl-pop { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); right: 12px; width: min(340px, calc(100vw - 24px)); padding: 14px 14px 10px; transform-origin: top right; }
+  .dlp-top { display: flex; align-items: center; gap: 12px; }
+  .dlp-top .txt { flex: 1; min-width: 0; }
+  .dlp-top .h { font-weight: 500; font-size: 14.5px; }
+  .dlp-top .s { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dlp-pct { font-size: 22px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  #dl-pop .bar { margin: 12px 0 8px; }
+  .dlp-stats { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dlp-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .dlp-q { margin-top: 10px; padding-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .dlp-q > div { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; }
+  .dlp-q button { color: var(--muted); font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+  .dlp-q button:hover { color: var(--danger); }
   #voice-pop { width: min(320px, calc(100vw - 16px)); padding: 6px; transform-origin: bottom left; transform: translateY(6px) scale(.98); }
   #voice-pop.open { transform: none; }
   #voice-pop { max-height: min(56dvh, 460px); }
@@ -466,6 +479,7 @@
   <div class="menu" id="model-menu" role="listbox" aria-label="Models"></div>
   <div class="menu" id="settings-sheet" role="dialog" aria-label="Settings"></div>
   <div class="menu" id="voice-pop" role="listbox" aria-label="Voice"></div>
+  <div class="menu" id="dl-pop" role="dialog" aria-label="Download progress"></div>
   <div class="menu" id="storage-sheet" role="dialog" aria-label="Storage"></div>
   <div class="toast" id="toast" role="status"></div>
 </div>

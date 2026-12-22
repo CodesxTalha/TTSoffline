@@ -122,11 +122,13 @@ applyTheme();
 let openMenu = null;
 function setMenu(name) {
   openMenu = name;
-  const models = name === "models", settings = name === "settings", voiceOpen = name === "voice", storageOpen = name === "storage";
+  const dlOpen = name === "dl", models = name === "models", settings = name === "settings", voiceOpen = name === "voice", storageOpen = name === "storage";
   $("model-menu").classList.toggle("open", models);
   $("settings-sheet").classList.toggle("open", settings);
   $("storage-sheet").classList.toggle("open", storageOpen);
   $("voice-pop").classList.toggle("open", voiceOpen);
+  $("dl-pop").classList.toggle("open", dlOpen);
+  $("dl-btn").setAttribute("aria-expanded", dlOpen);
   $("voice-chip").setAttribute("aria-expanded", voiceOpen);
   $("storage-btn").setAttribute("aria-expanded", storageOpen);
   $("model-btn").setAttribute("aria-expanded", models);
@@ -137,6 +139,7 @@ function setMenu(name) {
   if (settings) renderSettings();
   if (storageOpen) { renderStorage(); refreshStorage(); calcShell(); }
   if (voiceOpen) renderVoicePop();
+  if (dlOpen) renderDlPop();
 }
 $("storage-btn").onclick = () => setMenu(openMenu === "storage" ? null : "storage");
 $("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
@@ -166,7 +169,9 @@ function paintDl({ full = false } = {}) {
     const more = dl.queue.length ? ` · ${dl.queue.length} more queued` : "";
     btn.title = `Downloading ${getModel(dl.active).short} · ${Math.floor(dl.p.get(dl.active)?.pct || 0)}%${more}`;
   }
-  if (full) { updateChips(); if (openMenu === "models") renderModelMenu(); return; }
+  if (openMenu === "dl" && !busy) setMenu(null);
+  if (full) { updateChips(); if (openMenu === "models") renderModelMenu(); if (openMenu === "dl") renderDlPop(); return; }
+  if (openMenu === "dl") patchDlPop();
   const cur = dl.p.get(dl.active);
   document.querySelectorAll(".dl-ring").forEach((r) => {
     if (r.dataset.id === dl.active && cur) r.querySelector(".arc").style.strokeDashoffset = RING * (1 - (cur.pct || 0) / 100);
@@ -221,7 +226,36 @@ function cancelDownload(id = dl.active) {
   if (id === dl.active) dl.abort?.abort();
   else { const i = dl.queue.indexOf(id); if (i >= 0) { dl.queue.splice(i, 1); dl.batch -= getModel(id).size; paintDl({ full: true }); } }
 }
-$("dl-btn").onclick = () => setMenu("models");
+$("dl-btn").onclick = () => setMenu(openMenu === "dl" ? null : "dl");
+
+function renderDlPop() {
+  const pop = $("dl-pop");
+  pop.replaceChildren();
+  const id = dl.active;
+  if (!id) return;
+  const m = getModel(id), p = dl.p.get(id) || {};
+  pop.append(
+    h("div", { class: "dlp-top" }, logoEl(m, 36),
+      h("div", { class: "txt" }, h("div", { class: "h" }, m.title), h("div", { class: "s", id: "dlp-file" }, p.label || "Connecting…")),
+      h("div", { class: "dlp-pct", id: "dlp-pct" }, `${Math.floor(p.pct || 0)}%`)),
+    h("div", { class: "bar" }, h("div", { id: "dlp-fill", style: `width:${p.pct || 0}%` })),
+    h("div", { class: "dlp-stats" }, h("span", { id: "dlp-bytes" }), h("span", { id: "dlp-eta" })),
+    h("div", { class: "dlp-actions" }, h("button", { class: "btn ghost", onclick: () => cancelDownload(id) }, "Cancel")));
+  if (dl.queue.length) {
+    pop.append(h("div", { class: "dlp-q" }, h("div", {}, `Up next · ${dl.queue.length}`),
+      dl.queue.map((q) => h("div", {}, h("span", {}, getModel(q).title), h("button", { onclick: () => cancelDownload(q), "aria-label": `Remove ${getModel(q).short} from queue` }, "Remove")))));
+  }
+  patchDlPop();
+}
+function patchDlPop() {
+  const p = dl.p.get(dl.active);
+  if (!p || !$("dlp-fill")) return;
+  $("dlp-fill").style.width = `${p.pct || 0}%`;
+  $("dlp-pct").textContent = `${Math.floor(p.pct || 0)}%`;
+  $("dlp-bytes").textContent = `${fmtBytes(p.loaded || 0)} of ${fmtBytes(p.total || getModel(dl.active).size)}`;
+  $("dlp-eta").textContent = [p.speed > 1000 ? `${fmtBytes(p.speed)}/s` : "", fmtEta(p.eta)].filter(Boolean).join("  ·  ");
+  if (p.label) $("dlp-file").textContent = p.label;
+}
 
 function trail(m) {
   if (dl.active === m.id) {
