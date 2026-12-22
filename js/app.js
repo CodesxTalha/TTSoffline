@@ -242,7 +242,8 @@ function stateBadge(m) {
   const active = m.id === state.modelId;
   if (active && state.status.kind === "downloading") return h("span", { class: "state busy" }, `${Math.floor(state.status.pct || 0)}%`);
   if (active && state.status.kind === "loading") return h("span", { class: "state busy" }, "Loading…");
-  if (state.installed.get(m.id)) return h("span", { class: "state ready" }, "✓ On device");
+  if (active && state.installed.get(m.id)) return h("span", { class: "state sel" }, "✓ Selected");
+  if (state.installed.get(m.id)) return h("span", { class: "state ready" }, "On device");
   return h("span", { class: "state" }, fmtBytes(m.size));
 }
 
