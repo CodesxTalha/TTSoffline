@@ -664,7 +664,7 @@ export const MODELS = [
   {
     id: "supertonic", Engine: SupertonicEngine, title: "Supertonic 3", short: "Supertonic", by: "Supertone", params: "99M", size: 400e6,
     tag: "31 languages", blurb: "Fast, expressive and multilingual. Large download — best on desktop.",
-    logo: "assets/logos/supertone.webp", logoBg: "#005CFE", license: "OpenRAIL", link: `${HF}/Supertone/supertonic-3`, heavy: true,
+    logo: "assets/logos/supertone.webp", logoBg: "#005CFE", license: "OpenRAIL", link: `${HF}/Supertone/supertonic-3`, heavy: true, desktopOnly: true,
     defaults: { voice: "F1", speed: 1.05 },
     voiceList: null,
     extras: [

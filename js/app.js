@@ -1,4 +1,5 @@
-import { MODELS, getModel, createEngine, fmtBytes } from "./engines.js";
+import { MODELS, getModel, createEngine, fmtBytes, IS_MOBILE } from "./engines.js";
+const tooBig = (m) => !!(m.desktopOnly && IS_MOBILE);
 
 /* ───────────────────────── tiny helpers ───────────────────────── */
 window.__vsReady = true;
@@ -181,6 +182,7 @@ function paintDl({ full = false } = {}) {
 }
 
 function enqueueDownload(id) {
+  if (tooBig(getModel(id))) return toast(`${getModel(id).short} needs about 1 GB of memory, more than a phone tab gets. Use it on a laptop or desktop.`, 6000);
   if (state.installed.get(id) || dl.active === id || dl.queue.includes(id)) return;
   dl.queue.push(id);
   dl.batch += getModel(id).size;
@@ -266,6 +268,7 @@ function trail(m) {
     return el;
   }
   if (dl.queue.includes(m.id)) return h("button", { class: "dl-q", title: "Remove from queue", onclick: (e) => { e.stopPropagation(); cancelDownload(m.id); } }, "Queued");
+  if (tooBig(m)) return h("span", { class: "state", title: "Needs a laptop or desktop" }, "Desktop only");
   if (!state.installed.get(m.id)) return h("button", { class: "dl-btn", title: `Download ${m.short} (${fmtBytes(m.size)})`, "aria-label": `Download ${m.short}`, html: ICONS.download,
     onclick: (e) => { e.stopPropagation(); enqueueDownload(m.id); } });
   return stateBadge(m);
