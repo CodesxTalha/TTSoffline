@@ -1,9 +1,2 @@
-/venv
-/models/
-/outputs/
-/static_output/
-*.onnx
-*.bin
-*.wav
-__pycache__/
-*.pyc
+.DS_Store
+node_modules/
