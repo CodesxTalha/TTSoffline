@@ -131,6 +131,24 @@
   #model-menu { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); left: 12px; width: min(400px, calc(100vw - 24px)); padding: 8px; }
   #settings-sheet, #storage-sheet { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); right: 12px; width: min(380px, calc(100vw - 24px)); transform-origin: top right; padding: 6px 6px 10px; }
   .ring-btn svg circle { fill: none; stroke-width: 2.6; }
+  .ring-btn .ar { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ring-btn.dl .arc { stroke: var(--accent); transition: stroke-dashoffset .3s linear; }
+  .ring-btn.dl { color: var(--accent); }
+  .model-pill.cta { background: var(--accent-soft); color: var(--text); }
+  .model-pill.cta:hover, .model-pill.cta[aria-expanded="true"] { background: var(--accent-soft); filter: brightness(.97); }
+  .model-pill .dl-ico { width: 18px; height: 18px; margin-right: 6px; color: var(--accent); flex-shrink: 0; }
+  div.model-row { cursor: pointer; }
+  .dl-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); color: var(--text); flex-shrink: 0; transition: background .15s, color .15s; }
+  .dl-btn:hover { background: var(--accent); color: #fff; }
+  .dl-btn .icon { width: 18px; height: 18px; }
+  .dl-ring { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; border-radius: 50%; position: relative; }
+  .dl-ring svg { width: 36px; height: 36px; }
+  .dl-ring circle { fill: none; stroke-width: 3; }
+  .dl-ring .trk { stroke: var(--surface-3); }
+  .dl-ring .arc { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .3s linear; }
+  .dl-ring rect { fill: var(--accent); }
+  .dl-q { font-size: 11.5px; font-weight: 500; padding: 5px 10px; border-radius: 12px; background: var(--surface-3); color: var(--muted); flex-shrink: 0; }
+  .dl-q:hover { color: var(--danger); }
   .ring-btn .trk { stroke: var(--surface-3); }
   .ring-btn .arc { stroke: var(--muted); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .5s ease, stroke .2s; }
   .ring-btn.warn .arc { stroke: var(--warn); }
@@ -402,6 +420,9 @@
       </span>
     </button>
     <div class="spacer"></div>
+    <button class="icon-btn ring-btn dl" id="dl-btn" hidden title="Downloading" aria-label="Downloading models" aria-haspopup="listbox">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="trk" cx="12" cy="12" r="8.5"/><circle class="arc" id="dl-arc" cx="12" cy="12" r="8.5" stroke-dasharray="53.41" stroke-dashoffset="53.41"/><path class="ar" d="M12 8.6v6M9.3 12.4l2.7 2.7 2.7-2.7"/></svg>
+    </button>
     <button class="icon-btn ring-btn" id="storage-btn" hidden title="Storage" aria-label="Storage" aria-haspopup="dialog" aria-expanded="false" aria-controls="storage-sheet">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle class="trk" cx="12" cy="12" r="8.5"/><circle class="arc" id="storage-arc" cx="12" cy="12" r="8.5" stroke-dasharray="53.41" stroke-dashoffset="53.41"/></svg>
     </button>

@@ -145,6 +145,98 @@ $("voice-chip").onclick = () => setMenu(state.voices.length > 1 ? (openMenu === 
 $("scrim").onclick = () => setMenu(null);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openMenu) setMenu(null); });
 
+/* ───────────────────────── download queue ───────────────────────── */
+/* Models download one after another. Tapping Download on several models just queues them. */
+const dl = { queue: [], active: null, abort: null, p: new Map(), done: 0, batch: 0 };
+const RING = 2 * Math.PI * 14;
+
+function dlOverall() {
+  const cur = dl.p.get(dl.active);
+  const part = cur ? Math.min(1, (cur.pct || 0) / 100) * getModel(dl.active).size : 0;
+  return dl.batch ? Math.min(100, ((dl.done + part) / dl.batch) * 100) : 0;
+}
+
+function paintDl({ full = false } = {}) {
+  const busy = !!dl.active;
+  const btn = $("dl-btn");
+  btn.hidden = !busy;
+  if (busy) {
+    const pct = dlOverall();
+    $("dl-arc").style.strokeDashoffset = 53.41 * (1 - pct / 100);
+    const more = dl.queue.length ? ` · ${dl.queue.length} more queued` : "";
+    btn.title = `Downloading ${getModel(dl.active).short} · ${Math.floor(dl.p.get(dl.active)?.pct || 0)}%${more}`;
+  }
+  if (full) { updateChips(); if (openMenu === "models") renderModelMenu(); return; }
+  const cur = dl.p.get(dl.active);
+  document.querySelectorAll(".dl-ring").forEach((r) => {
+    if (r.dataset.id === dl.active && cur) r.querySelector(".arc").style.strokeDashoffset = RING * (1 - (cur.pct || 0) / 100);
+  });
+  const lbl = document.querySelector(`.model-row[data-id="${dl.active}"] .m`);
+  if (lbl && cur) lbl.textContent = `${Math.floor(cur.pct || 0)}% · ${fmtBytes(cur.loaded || 0)} of ${fmtBytes(cur.total || getModel(dl.active).size)}${cur.speed > 1000 ? ` · ${fmtBytes(cur.speed)}/s` : ""}`;
+}
+
+function enqueueDownload(id) {
+  if (state.installed.get(id) || dl.active === id || dl.queue.includes(id)) return;
+  dl.queue.push(id);
+  dl.batch += getModel(id).size;
+  paintDl({ full: true });
+  runQueue();
+}
+
+async function runQueue() {
+  if (dl.active) return;
+  while (dl.queue.length) {
+    const id = dl.queue.shift(), m = getModel(id);
+    await refreshStorage();
+    if (storage.known && m.size * 1.1 > storage.free) {
+      dl.batch -= m.size;
+      toast(`Not enough space for ${m.short}: it needs about ${fmtBytes(m.size)} and only ${fmtBytes(storage.free)} is free.`, 6000);
+      paintDl({ full: true });
+      continue;
+    }
+    dl.active = id;
+    dl.abort = new AbortController();
+    dl.p.set(id, { pct: 0, loaded: 0, total: m.size });
+    paintDl({ full: true });
+    try {
+      await getEngine(id).install((p) => { dl.p.set(id, p); paintDl(); }, dl.abort.signal);
+      state.installed.set(id, true);
+      dl.done += m.size;
+      if (!state.modelId) { dl.active = null; await selectModel(id, { initial: true }); }
+      else toast(`${m.short} is ready. Pick it from the model list to use it.`);
+    } catch (err) {
+      dl.batch -= m.size;
+      if (err?.name === "AbortError") toast(`Cancelled ${m.short}.`);
+      else { console.error(err); toast(`${m.short}: ${friendly(err)}`, 6000); }
+    }
+    dl.active = null; dl.abort = null; dl.p.delete(id);
+    refreshStorage();
+    paintDl({ full: true });
+  }
+  dl.done = 0; dl.batch = 0;
+  paintDl({ full: true });
+}
+
+function cancelDownload(id = dl.active) {
+  if (id === dl.active) dl.abort?.abort();
+  else { const i = dl.queue.indexOf(id); if (i >= 0) { dl.queue.splice(i, 1); dl.batch -= getModel(id).size; paintDl({ full: true }); } }
+}
+$("dl-btn").onclick = () => setMenu("models");
+
+function trail(m) {
+  if (dl.active === m.id) {
+    const el = h("button", { class: "dl-ring", "data-id": m.id, title: "Cancel download", "aria-label": `Cancel downloading ${m.short}`,
+      onclick: (e) => { e.stopPropagation(); cancelDownload(m.id); } });
+    const pct = dl.p.get(m.id)?.pct || 0;
+    el.innerHTML = `<svg viewBox="0 0 36 36" aria-hidden="true"><circle class="trk" cx="18" cy="18" r="14"/><circle class="arc" cx="18" cy="18" r="14" stroke-dasharray="${RING}" stroke-dashoffset="${RING * (1 - pct / 100)}"/><rect x="14" y="14" width="8" height="8" rx="2"/></svg>`;
+    return el;
+  }
+  if (dl.queue.includes(m.id)) return h("button", { class: "dl-q", title: "Remove from queue", onclick: (e) => { e.stopPropagation(); cancelDownload(m.id); } }, "Queued");
+  if (!state.installed.get(m.id)) return h("button", { class: "dl-btn", title: `Download ${m.short} (${fmtBytes(m.size)})`, "aria-label": `Download ${m.short}`, html: ICONS.download,
+    onclick: (e) => { e.stopPropagation(); enqueueDownload(m.id); } });
+  return stateBadge(m);
+}
+
 /* ───────────────────────── model menu ───────────────────────── */
 function stateBadge(m) {
   const active = m.id === state.modelId;
@@ -160,27 +252,31 @@ let openFamily = null;
 function modelRow(m, { sub = false } = {}) {
   const active = m.id === state.modelId;
   const dot = active ? (state.status.kind === "ready" ? "ready" : state.status.kind === "none" ? null : "busy") : null;
-  const pick = () => { setMenu(null); selectModel(m.id); };
+  const have = !!state.installed.get(m.id);
+  const pick = () => { if (have) { setMenu(null); selectModel(m.id); } else enqueueDownload(m.id); };
+  const key = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  const busy = dl.active === m.id;
+  const mline = busy ? `${Math.floor(dl.p.get(m.id)?.pct || 0)}% · ${fmtBytes(dl.p.get(m.id)?.loaded || 0)} of ${fmtBytes(m.size)}` : null;
   if (sub) {
-    return h("button", { class: "model-row sub" + (active ? " active" : ""), role: "option", "aria-selected": active, onclick: pick },
+    return h("div", { class: "model-row sub" + (active ? " active" : ""), role: "option", tabindex: "0", "data-id": m.id, "aria-selected": active, onclick: pick, onkeydown: key },
       h("span", { class: "info" },
         h("span", { class: "t" }, m.title.replace(/^Kitten TTS /, ""), h("span", { class: "chip-tag" }, m.tag)),
-        h("span", { class: "m" }, `${m.params} params · ${fmtBytes(m.size)}`)),
-      stateBadge(m));
+        h("span", { class: "m" }, mline || `${m.params} params · ${fmtBytes(m.size)}`)),
+      trail(m));
   }
-  return h("button", { class: "model-row" + (active ? " active" : ""), role: "option", "aria-selected": active, onclick: pick },
+  return h("div", { class: "model-row" + (active ? " active" : ""), role: "option", tabindex: "0", "data-id": m.id, "aria-selected": active, onclick: pick, onkeydown: key },
     logoEl(m, 38, dot),
     h("span", { class: "info" },
       h("span", { class: "t" }, m.title, h("span", { class: "chip-tag" }, m.tag)),
       h("span", { class: "d" }, m.blurb),
-      h("span", { class: "m" }, `${m.params} params · ${fmtBytes(m.size)} · ${m.by}`)),
-    stateBadge(m));
+      h("span", { class: "m" }, mline || `${m.params} params · ${fmtBytes(m.size)} · ${m.by}`)),
+    trail(m));
 }
 
 function renderModelMenu() {
   const menu = $("model-menu");
   menu.innerHTML = "";
-  menu.append(h("h3", {}, "Choose a voice model · all run on your device"));
+  menu.append(h("h3", {}, MODELS.some((m) => state.installed.get(m.id)) ? "Choose a voice model · all run on your device" : "Download a voice model to get started · runs on your device"));
   const seen = new Set();
   for (const m of MODELS) {
     if (!m.family) { menu.append(modelRow(m)); continue; }
@@ -243,10 +339,24 @@ function speedPills(after) {
   return wrap;
 }
 
+function appearanceCard() {
+  const cur = store.get("theme", "auto");
+  const seg = h("div", { class: "seg", role: "group", "aria-label": "Theme" });
+  for (const [k, l] of [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]) {
+    seg.append(h("button", { "aria-pressed": cur === k, onclick: () => { store.set("theme", k); applyTheme(); renderSettings(); } }, l));
+  }
+  return h("div", { class: "set-card" }, h("div", { class: "set-label" }, h("span", {}, "Appearance")), seg);
+}
+
 function renderSettings() {
   const sheet = $("settings-sheet");
   const m = model();
   sheet.replaceChildren();
+  if (!m) {
+    sheet.append(h("div", { class: "set-head" }, h("div", {}, h("div", { class: "t" }, "Settings"), h("div", { class: "s" }, "Download a model to see its voice controls"))));
+    sheet.append(appearanceCard());
+    return;
+  }
   const installed = state.installed.get(m.id);
 
   sheet.append(h("div", { class: "set-head" }, logoEl(m, 36),
@@ -288,13 +398,7 @@ function renderSettings() {
     sheet.append(h("div", { class: "set-card" }, h("div", { class: "set-hint", style: "margin:0" }, "This model has a single fixed voice and no tunable settings. Everything else is automatic.")));
   }
 
-  // Appearance
-  const cur = store.get("theme", "auto");
-  const seg = h("div", { class: "seg", role: "group", "aria-label": "Theme" });
-  for (const [k, l] of [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]) {
-    seg.append(h("button", { "aria-pressed": cur === k, onclick: () => { store.set("theme", k); applyTheme(); renderSettings(); } }, l));
-  }
-  sheet.append(h("div", { class: "set-card" }, h("div", { class: "set-label" }, h("span", {}, "Appearance")), seg));
+  sheet.append(appearanceCard());
 
   // This model on the device
   const card = h("div", { class: "set-card" }, h("div", { class: "set-model" },
@@ -409,6 +513,8 @@ const CHEV = '<svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/
 /** The chat-bar voice selector reflects what's going on: loading, ready, generating, current voice and tweaks. */
 function renderVoiceChip() {
   const m = model(), chip = $("voice-chip");
+  chip.hidden = !m;
+  if (!m) return;
   const v = state.voices.find((x) => x.id === state.voice);
   const ready = state.status.kind === "ready";
   const many = state.voices.length > 1;
@@ -425,15 +531,20 @@ function renderVoiceChip() {
 
 function updateChips() {
   const m = model();
-  $("pill-name").textContent = m.short;
-  document.title = `Pebble · ${m.short}`;
+  const pill = $("model-btn");
+  pill.classList.toggle("cta", !m);
+  pill.querySelector(".dl-ico")?.remove();
+  if (!m) pill.querySelector(".pp-stack").insertAdjacentHTML("beforebegin", ICONS.download.replace('class="icon"', 'class="icon dl-ico"'));
+  $("pill-name").textContent = m ? m.short : (dl.active ? "Downloading…" : "Get a voice model");
+  pill.title = m ? "Choose a model" : "Download a voice model";
+  document.title = m ? `Pebble · ${m.short}` : "Pebble · On-device text to speech";
 
   renderVoiceChip();
 
   $("hero-logo").replaceChildren(brandEl(56));
   $("top-logo").replaceChildren(brandEl(30));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
-  $("input").placeholder = state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
+  $("input").placeholder = !m ? "Download a model to start" : state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
 }
 
 function buildSuggestions() {
@@ -453,11 +564,19 @@ function renderStatus() {
   card.hidden = false;
   card.innerHTML = "";
 
+  if (!m) {
+    card.append(h("div", { class: "status-top" }, h("span", { class: "dl-btn", style: "pointer-events:none", html: ICONS.download }),
+      h("div", { class: "txt" }, h("div", { class: "h" }, dl.active ? "Downloading your first model…" : "No voice model on this device yet"),
+        h("div", { class: "s" }, dl.active ? "You can keep browsing. It starts by itself when it's done." : "Pick one to download once. It's saved in your browser and works offline afterwards.")),
+      h("button", { class: "btn", onclick: () => setMenu("models") }, "Browse models")));
+    return;
+  }
+
   if (s.kind === "none") {
     card.append(h("div", { class: "status-top" }, logoEl(m, 40),
       h("div", { class: "txt" }, h("div", { class: "h" }, `Download ${m.title}`),
         h("div", { class: "s" }, `One-time ${fmtBytes(m.size)} download · saved in your browser so it works offline afterwards`)),
-      h("button", { class: "btn", onclick: startDownload }, "Download")));
+      h("button", { class: "btn", onclick: () => enqueueDownload(m.id) }, "Download")));
     if (m.heavy) card.append(h("div", { class: "s", style: "font-size:12.5px;color:var(--warn)" }, "Large model: needs roughly 1 GB of free memory. Best on a desktop or laptop."));
   } else if (s.kind === "downloading") {
     const ind = s.pct == null || !s.total;
@@ -465,7 +584,7 @@ function renderStatus() {
     card.append(
       h("div", { class: "status-top" }, logoEl(m, 40),
         h("div", { class: "txt" }, h("div", { class: "h" }, s.starting ? `Starting ${m.title}…` : `Downloading ${m.title}`), h("div", { class: "s pfile" }, s.label || "Connecting…")),
-        h("button", { class: "btn ghost", onclick: cancelDownload }, "Cancel")),
+        h("button", { class: "btn ghost", onclick: () => cancelDownload() }, "Cancel")),
       h("div", { class: "progress" }, bar,
         h("div", { class: "pstats" },
           h("span", {}, h("b", {}, `${Math.floor(s.pct || 0)}%`), `  ·  ${fmtBytes(s.loaded || 0)} of ${fmtBytes(s.total || m.size)}`),
@@ -483,7 +602,7 @@ function renderStatus() {
   } else if (s.kind === "error") {
     card.append(h("div", { class: "status-top" }, logoEl(m, 40),
       h("div", { class: "txt" }, h("div", { class: "h" }, "Something went wrong"), h("div", { class: "s" }, s.message)),
-      h("button", { class: "btn tonal", onclick: () => (state.installed.get(m.id) ? loadCurrent() : startDownload()) }, "Try again")));
+      h("button", { class: "btn tonal", onclick: () => (state.installed.get(m.id) ? loadCurrent() : enqueueDownload(m.id)) }, "Try again")));
   }
 }
 
@@ -566,40 +685,16 @@ async function loadCurrent() {
   }
 }
 
-async function startDownload() {
-  if (isDownloading()) return;
-  await refreshStorage();
-  if (storage.known && model().size * 1.1 > storage.free) {
-    return toast(`Not enough space: ${model().short} needs about ${fmtBytes(model().size)} and only ${fmtBytes(storage.free)} is free.`, 6000);
-  }
-  const id = state.modelId, eng = engine();
-  state.abort = new AbortController();
-  setStatus({ kind: "downloading", pct: 0, loaded: 0, total: model().size, label: "Connecting…" });
-  try {
-    await eng.install((p) => {
-      if (id !== state.modelId) return;
-      state.status = { kind: "downloading", ...p, starting: p.pct >= 99.5 };
-      patchProgress(p);
-    }, state.abort.signal);
-    state.installed.set(id, true);
-    state.abort = null;
-    refreshStorage();
-    if (id === state.modelId) await loadCurrent();
-  } catch (err) {
-    state.abort = null;
-    if (err?.name === "AbortError") { setStatus({ kind: "none" }); toast("Download cancelled."); return; }
-    console.error(err);
-    setStatus({ kind: "error", message: friendly(err) });
-  }
-}
-
-function cancelDownload() { state.abort?.abort(); }
-
 async function removeModel(id) {
   const eng = getEngine(id);
   await eng.uninstall();
   state.installed.set(id, false);
-  if (id === state.modelId) { state.voices = []; state.voice = null; ++state.loadToken; setStatus({ kind: "none" }); }
+  if (id === state.modelId) {
+    state.engines.get(id)?.dispose();
+    state.modelId = null; state.voices = []; state.voice = null; ++state.loadToken;
+    const alt = MODELS.find((x) => x.id !== id && state.installed.get(x.id));
+    if (alt) await selectModel(alt.id); else { store.set("model", null); setStatus({ kind: "nomodel" }); }
+  }
   toast(`${getModel(id).short} removed from this device.`);
   refreshStorage();
 }
@@ -870,7 +965,7 @@ function pruneOld() {
 async function synthesize(rawText) {
   const text = (rawText ?? $("input").value).trim();
   if (!text || state.busy) return;
-  if (state.status.kind !== "ready") return toast("Download and start a model first.");
+  if (state.status.kind !== "ready") return toast(model() ? "Wait for the model to finish starting." : "Download a voice model first (top left).");
   await refreshStorage();
   if (storage.locked) return toast("Storage is full. Free some space (tap the ring at the top) to keep generating.", 5000);
   const m = model(), eng = engine();
@@ -969,8 +1064,9 @@ async function boot() {
       state.holdAutoload = crashed;   // don't start it again by itself: that is what caused the restart loop
     }
   }
-  const first = getModel(saved) ? saved : MODELS.find((m) => state.installed.get(m.id))?.id || "kitten-nano";
-  await selectModel(first, { initial: true });
+  const first = state.installed.get(saved) ? saved : MODELS.find((m) => state.installed.get(m.id))?.id || null;
+  if (first) await selectModel(first, { initial: true });
+  else { state.modelId = null; setStatus({ kind: "nomodel" }); }
 
   const hist = (await dbAll()).sort((a, b) => a.timestamp - b.timestamp);
   state.history = hist;
