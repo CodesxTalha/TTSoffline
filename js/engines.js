@@ -422,7 +422,7 @@ class PhononEngine extends Engine {
 
   async _boot(onProgress) {
     if (this.tts) return;
-    const mod = await import("../vendor/phonon-tts/index.js");
+    const mod = await import("./vendor/phonon-tts/index.js");
     this.mod = mod;
     const seen = new Map();
     const declared = 66e6;
@@ -477,7 +477,7 @@ class PhononEngine extends Engine {
 
   async uninstall() {
     this.dispose();
-    try { await this.mod?.clearCache?.() ?? (await import("../vendor/phonon-tts/index.js")).clearCache?.(); } catch { /* ignore */ }
+    try { await this.mod?.clearCache?.() ?? (await import("./vendor/phonon-tts/index.js")).clearCache?.(); } catch { /* ignore */ }
     localStorage.removeItem(this.flag);
   }
 

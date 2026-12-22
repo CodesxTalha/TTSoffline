@@ -8,7 +8,7 @@ const CORE = ["./", "index.html", "js/app.js", "js/engines.js", "js/inflect-fron
   "manifest.webmanifest", "assets/brand/icon.svg", "assets/brand/icon-192.png", "assets/brand/apple-touch-icon.png", "assets/logos/kitten.webp", "assets/logos/kokoro.webp", "assets/logos/gradium.webp", "assets/logos/supertone.webp",
   "assets/logos/tiny-voca.svg", "assets/logos/inflect.svg"];
 const CDN = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
-const PROTECTED = ["/vendor/", "/js/workers/"]; // loaded lazily, so never pruned just for being unused this visit
+const PROTECTED = ["/js/vendor/", "/js/workers/"]; // loaded lazily, so never pruned just for being unused this visit
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {

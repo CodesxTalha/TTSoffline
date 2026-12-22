@@ -65,7 +65,7 @@ js/workers/*.js         Web Workers that run the models (ONNX Runtime, Supertoni
 sw.js                   offline service worker (must sit in the root to control the whole app)
 manifest.webmanifest    installable app metadata (name, icons, colours)
 assets/                 logos and brand icons
-vendor/phonon-tts/      vendored Phonon client (Apache-2.0 / MIT), kept same-origin for its worker
+js/vendor/phonon-tts/  vendored Phonon client (Apache-2.0 / MIT), kept same-origin for its worker
 ```
 
 ## Known limits
