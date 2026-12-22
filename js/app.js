@@ -1080,6 +1080,8 @@ async function boot() {
   // Which models are already on this device?
   await Promise.all(MODELS.map(async (m) => state.installed.set(m.id, await getEngine(m.id).isInstalled().catch(() => false))));
 
+  // Phones can't run the desktop-only models; drop any half-downloaded files an earlier build left behind.
+  for (const m of MODELS) if (tooBig(m)) getEngine(m.id).uninstall().catch(() => {});
   let saved = store.get("model", null);
   const crashed = inflight.get();
   if (crashed && getModel(crashed)) {
