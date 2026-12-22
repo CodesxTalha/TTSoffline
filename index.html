@@ -78,7 +78,7 @@
   /* ── top bar ── */
   .topbar {
     height: var(--topbar); padding: 0 12px calc(0px) 12px; padding-top: env(safe-area-inset-top);
-    display: flex; align-items: center; gap: 4px; flex-shrink: 0; position: relative; z-index: 30;
+    display: flex; align-items: center; gap: 0; flex-shrink: 0; position: relative; z-index: 30;
   }
   .topbar .spacer { flex: 1; }
   .icon-btn {
@@ -92,7 +92,7 @@
     display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 22px;
     transition: background .15s; max-width: calc(100vw - 160px); text-align: left;
   }
-  .top-logo { display: flex; align-items: center; justify-content: center; width: 40px; height: 44px; flex-shrink: 0; }
+  .top-logo { display: flex; align-items: center; justify-content: center; width: 32px; height: 44px; flex-shrink: 0; margin: 0 2px 0 4px; }
   .model-pill .pp-stack { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; line-height: 1.15; }
   .model-pill .pp-sub { display: flex; align-items: center; gap: 4px; font-weight: 500; font-size: 17px; letter-spacing: -.01em; color: var(--text); min-width: 0; }
   .model-pill .pp-sub #pill-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

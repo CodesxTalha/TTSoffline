@@ -431,7 +431,7 @@ function updateChips() {
   renderVoiceChip();
 
   $("hero-logo").replaceChildren(brandEl(56));
-  $("top-logo").replaceChildren(brandEl(28));
+  $("top-logo").replaceChildren(brandEl(30));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
   $("input").placeholder = state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
 }
