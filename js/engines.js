@@ -6,7 +6,7 @@ import { normalizeText as inflectNormalize } from "./inflect-frontend.js";
 export const CACHE_NAME = "voice-studio-v2";
 const HF = "https://huggingface.co";
 const PHONEMIZER_URL = "https://cdn.jsdelivr.net/npm/phonemizer@1.2.1/+esm";
-const ENGINE_DIR = new URL("../engines/", import.meta.url).href;
+const ENGINE_DIR = new URL("./workers/", import.meta.url).href;
 
 /* ───────────────────────── helpers ───────────────────────── */
 

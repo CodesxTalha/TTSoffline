@@ -61,9 +61,9 @@ index.html              layout and all CSS
 js/app.js               UI, download queue, storage, player, history
 js/engines.js           model registry, engine adapters, downloader
 js/inflect-frontend.js  text front end for Inflect
-engines/*.js            Web Workers (ONNX Runtime, Supertonic, Tiny Voca, Inflect)
-sw.js                   offline service worker
-manifest.webmanifest    installable app metadata
+js/workers/*.js         Web Workers that run the models (ONNX Runtime, Supertonic, Tiny Voca, Inflect)
+sw.js                   offline service worker (must sit in the root to control the whole app)
+manifest.webmanifest    installable app metadata (name, icons, colours)
 assets/                 logos and brand icons
 vendor/phonon-tts/      vendored Phonon client (Apache-2.0 / MIT), kept same-origin for its worker
 ```
