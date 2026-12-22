@@ -847,7 +847,7 @@ function liveWave(canvas) {
 let activeAudio = null;
 function buildPlayer(url, peaks, duration) {
   const audio = new Audio(url);
-  audio.preload = "metadata";
+  audio.preload = "auto";
   const canvas = h("canvas");
   const wave = h("div", { class: "wave", role: "slider", "aria-label": "Seek", tabindex: "0" }, canvas);
   const btn = h("button", { class: "play-btn", "aria-label": "Play" });
@@ -876,7 +876,9 @@ function buildPlayer(url, peaks, duration) {
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   };
   audio.onpause = () => { btn.innerHTML = ICONS.play; btn.setAttribute("aria-label", "Play"); cancelAnimationFrame(raf); settle(); };
-  audio.onended = () => { audio.currentTime = 0; cancelAnimationFrame(raf); settle(); };
+  // Rewind by reloading the source instead of seeking: on iOS a seek issued right as the clip ends is unreliable,
+  // and the next play started mid-clip, stalled, then wrapped around.
+  audio.onended = () => { cancelAnimationFrame(raf); audio.load(); level = 0; draw(); time.textContent = fmtTime(dur()); };
   audio.onloadedmetadata = settle;
   const seek = (e) => { const r = wave.getBoundingClientRect(); audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur(); if (audio.paused) settle(); };
   let dragging = false;
