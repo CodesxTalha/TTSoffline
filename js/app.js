@@ -5,6 +5,7 @@ const tooBig = (m) => !!(m.desktopOnly && IS_MOBILE);
 window.__vsReady = true;
 document.getElementById("boot-error")?.classList.remove("show");
 const $ = (id) => document.getElementById(id);
+const cssCache = new Map();
 const store = {
   get: (k, d) => { try { const v = localStorage.getItem("vs." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set: (k, v) => { try { localStorage.setItem("vs." + k, JSON.stringify(v)); } catch { /* private mode */ } },
@@ -113,6 +114,7 @@ function applyTheme() {
   const pref = store.get("theme", "auto");
   const dark = pref === "dark" || (pref === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
+  cssCache.clear();
   document.querySelector('meta[name="theme-color"]').content = dark ? "#141312" : "#fbfaf8";
   requestAnimationFrame(() => redrawers.forEach((f) => f()));
 }
@@ -781,9 +783,9 @@ async function peaksFromWav(blob) {
 }
 
 /* ───────────────────────── waveform + player ───────────────────────── */
-const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+// Cached per theme: reading computed style on every animation frame is what made playback stutter on phones.
+const cssVar = (n) => { let v = cssCache.get(n); if (v === undefined) { v = getComputedStyle(document.documentElement).getPropertyValue(n).trim(); cssCache.set(n, v); } return v; };
 const redrawers = new Set();
-let audioCtx = null;
 
 function fitCanvas(canvas) {
   const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
@@ -842,26 +844,6 @@ function liveWave(canvas) {
   requestAnimationFrame(tick);
 }
 
-function levelMeter(audio) {
-  try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const src = audioCtx.createMediaElementSource(audio);
-    const an = audioCtx.createAnalyser();
-    an.fftSize = 256;
-    src.connect(an); an.connect(audioCtx.destination);
-    const buf = new Uint8Array(an.fftSize);
-    let smooth = 0;
-    return () => {
-      an.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (let i = 0; i < buf.length; i++) { const d = (buf[i] - 128) / 128; sum += d * d; }
-      smooth += (Math.min(1, Math.sqrt(sum / buf.length) * 3.2) - smooth) * 0.25;
-      return smooth;
-    };
-  } catch { return () => 0; }
-}
-
 let activeAudio = null;
 function buildPlayer(url, peaks, duration) {
   const audio = new Audio(url);
@@ -871,11 +853,15 @@ function buildPlayer(url, peaks, duration) {
   const btn = h("button", { class: "play-btn", "aria-label": "Play" });
   btn.innerHTML = ICONS.play;
   const time = h("span", { class: "time" }, fmtTime(duration));
-  let raf = 0, meter = null, level = 0;
+  let raf = 0, level = 0;
   const dur = () => (isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration || 1);
   const draw = () => drawWave(canvas, peaks, Math.min(1, audio.currentTime / dur()), level);
   const frame = () => {
-    level = meter ? meter() : 0;
+    // Level comes from the clip's own envelope at the playhead. Routing the <audio> through Web Audio made iOS Safari
+    // glitch (start from the middle, then restart), so playback now goes straight to the element.
+    const i = Math.floor((audio.currentTime / dur()) * peaks.length);
+    const target = Math.max(peaks[i - 1] || 0, peaks[i] || 0, peaks[i + 1] || 0);
+    level += (target - level) * 0.3;
     draw();
     time.textContent = fmtTime(dur() - audio.currentTime);
     if (!audio.paused) raf = requestAnimationFrame(frame);
@@ -886,7 +872,6 @@ function buildPlayer(url, peaks, duration) {
   audio.onplay = () => {
     if (activeAudio && activeAudio !== audio) activeAudio.pause();
     activeAudio = audio;
-    meter = meter || levelMeter(audio);
     btn.innerHTML = ICONS.pause; btn.setAttribute("aria-label", "Pause");
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
   };
