@@ -69,24 +69,43 @@ async function downloadAll(files, onProgress, signal) {
         if (!res.ok) throw new Error(`Server returned ${res.status} for ${it.f.label}`);
         const len = parseInt(res.headers.get("content-length") || "0", 10);
         if (len > 0) it.total = len;
-        const reader = res.body.getReader();
-        const chunks = [];
         let got = 0;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          chunks.push(value);
-          got += value.length;
-          it.fresh += value.length;
-          it.loaded = got;
-          if (got > it.total) it.total = got;
-          emit(it.f.label);
-        }
-        try {
-          await cache.put(it.f.url, new Response(new Blob(chunks), { headers: { "content-type": "application/octet-stream" } }));
-        } catch (e) {
-          if (e && e.name === "QuotaExceededError") throw new Error("Not enough free storage in this browser for this model.");
-          throw e;
+        const headers = { "content-type": "application/octet-stream" };
+        if (typeof TransformStream === "function") {
+          // Stream straight into the cache so a 250 MB file never sits in the page's memory (phones run out and the tab dies).
+          const counter = new TransformStream({
+            transform(chunk, ctl) {
+              got += chunk.length; it.fresh += chunk.length; it.loaded = got;
+              if (got > it.total) it.total = got;
+              emit(it.f.label);
+              ctl.enqueue(chunk);
+            },
+          });
+          try {
+            await cache.put(it.f.url, new Response(res.body.pipeThrough(counter), { headers }));
+          } catch (e) {
+            if (e && e.name === "QuotaExceededError") throw new Error("Not enough free storage in this browser for this model.");
+            throw e;
+          }
+        } else {
+          const reader = res.body.getReader();
+          const chunks = [];
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            got += value.length;
+            it.fresh += value.length;
+            it.loaded = got;
+            if (got > it.total) it.total = got;
+            emit(it.f.label);
+          }
+          try {
+            await cache.put(it.f.url, new Response(new Blob(chunks), { headers }));
+          } catch (e) {
+            if (e && e.name === "QuotaExceededError") throw new Error("Not enough free storage in this browser for this model.");
+            throw e;
+          }
         }
         it.loaded = it.total = got;
         it.done = true;
@@ -107,7 +126,7 @@ async function downloadAll(files, onProgress, signal) {
   emit("Starting…", true);
   // Big files alone, small files a few at a time.
   const queue = [...items].sort((a, b) => b.total - a.total);
-  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+  const workers = Array.from({ length: Math.min(IS_MOBILE ? 2 : 4, queue.length) }, async () => {
     while (queue.length) await fetchOne(queue.shift());
   });
   await Promise.all(workers);
