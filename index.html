@@ -90,8 +90,9 @@
 
   .model-pill {
     display: flex; align-items: center; height: 44px; padding: 0 12px; border-radius: 22px;
-    transition: background .15s; max-width: calc(100vw - 100px); text-align: left;
+    transition: background .15s; max-width: calc(100vw - 160px); text-align: left;
   }
+  .top-logo { display: flex; align-items: center; justify-content: center; width: 40px; height: 44px; flex-shrink: 0; }
   .model-pill .pp-stack { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; line-height: 1.15; }
   .model-pill .pp-sub { display: flex; align-items: center; gap: 4px; font-weight: 500; font-size: 17px; letter-spacing: -.01em; color: var(--text); min-width: 0; }
   .model-pill .pp-sub #pill-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -394,6 +395,7 @@
 <div class="app">
 
   <header class="topbar">
+    <span class="top-logo" id="top-logo" aria-hidden="true"></span>
     <button class="model-pill" id="model-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-menu" title="Choose a model">
       <span class="pp-stack">
         <span class="pp-sub"><span id="pill-name">Kitten Nano</span><svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>

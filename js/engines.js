@@ -686,7 +686,7 @@ export const MODELS = [
     voiceList: kittenVoiceList, extras: [],
   },
   {
-    id: "tiny-voca", Engine: TinyVocaEngine, title: "tiny-voca", short: "tiny-voca", by: "n4ze3m", params: "4.5M", size: 27e6,
+    id: "tiny-voca", Engine: TinyVocaEngine, title: "Tiny Voca", short: "Tiny Voca", by: "n4ze3m", params: "4.5M", size: 27e6,
     tag: "Ultra light", blurb: "4.5M parameters, two English voices. Starts a small Python runtime in your browser.",
     logo: "assets/logos/tiny-voca.svg", logoBg: "#E2531F", license: "Apache-2.0", link: `${HF}/n4ze3m/tiny-voca`,
     defaults: { voice: "F2", speed: 1 },
