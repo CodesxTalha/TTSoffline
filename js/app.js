@@ -603,8 +603,6 @@ function loadUI(on, text, pct) {
   $("load-note").hidden = !on;
   $("voice-chip").hidden = on || !model();   // the loader takes the chip's place until the model is ready
   if (!on) return;
-  $("load-bar").classList.toggle("ind", pct == null);
-  $("load-bar").firstElementChild.style.width = pct == null ? "" : `${pct}%`;
   $("load-text").textContent = text;
 }
 

@@ -349,11 +349,9 @@
   .status-card .logo { --s: 32px !important; border-radius: 10px; }
   .status-card .btn { height: 34px; padding: 0 16px; font-size: 13.5px; }
   .status-card .pstats { font-size: 12px; }
-  .load-note { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); margin-left: 2px; min-width: 0; }
+  .load-note { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-left: 4px; min-width: 0; }
   .load-note #load-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .load-bar { position: relative; flex: 0 0 72px; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
-  .load-bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 2px; transition: width .2s linear; }
-  .load-bar.ind i { width: 38%; animation: slide 1.1s ease-in-out infinite; }
+  .load-note .spin { width: 14px; height: 14px; border-width: 2px; }
   .status-top { display: flex; align-items: center; gap: 12px; }
   .status-top .txt { flex: 1; min-width: 0; }
   .status-top .h { font-weight: 500; font-size: 14px; }
@@ -472,7 +470,7 @@
         <textarea id="input" rows="1" maxlength="2000" placeholder="Type something to say…" aria-label="Text to speak"></textarea>
         <div class="composer-row">
           <button class="vchip" id="voice-chip" aria-haspopup="listbox" aria-expanded="false" title="Choose a voice"></button>
-          <span class="load-note" id="load-note" hidden><span id="load-text"></span><span class="load-bar" id="load-bar"><i></i></span></span>
+          <span class="load-note" id="load-note" hidden><span class="spin"></span><span id="load-text"></span></span>
           <span class="counter" id="counter"></span>
           <button class="send" id="send" disabled aria-label="Generate speech" title="Generate speech">
             <svg class="icon" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
