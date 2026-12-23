@@ -1211,15 +1211,6 @@ function setSide(open, { save = true } = {}) {
   $("sidebar").inert = mobileNav.matches && !open;   // on desktop the collapsed rail stays usable
   $("side-btn").setAttribute("aria-expanded", open);
   if (save && !mobileNav.matches) store.set("side", open);
-  tintChrome(open && mobileNav.matches);
-}
-/** On phones the browser paints its top and bottom bars from the page colour: while the drawer is open make that the drawer's colour. */
-function tintChrome(drawer) {
-  const meta = document.querySelector('meta[name="theme-color"]');
-  const c = drawer ? getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() : "";
-  document.documentElement.style.background = c;
-  document.body.style.background = c;
-  if (meta) { meta.dataset.base ||= meta.content; meta.content = c || meta.dataset.base; }
 }
 const closeSideOnPhone = () => { if (mobileNav.matches) setSide(false, { save: false }); };
 const initSide = () => {
