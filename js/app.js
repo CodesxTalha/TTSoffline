@@ -146,7 +146,7 @@ function setMenu(name, anchor = null) {
   $("model-btn").setAttribute("aria-expanded", models);
   $("settings-btn").setAttribute("aria-expanded", settings);
   $("scrim").hidden = !name;
-  $("scrim").className = "scrim" + (settings ? " blur" : storageOpen ? " dim-mobile" : "");
+  $("scrim").className = "scrim" + (settings ? " blur" : voiceOpen ? " soft dim-mobile" : storageOpen ? " dim-mobile" : "");
   if (models) { openFamily = null; renderModelMenu(); }
   if (settings) renderSettings();
   if (storageOpen) { renderStorage(); refreshStorage(); calcShell(); }
