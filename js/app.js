@@ -1093,8 +1093,9 @@ const KEEP_AUDIO = 8;
 /* ───────────────────────── thread rendering ───────────────────────── */
 const inner = () => $("thread-inner");
 function scrollDown() { const t = $("thread"); requestAnimationFrame(() => t.scrollTo({ top: t.scrollHeight })); }
+let welcomeSkipped = false;
 function setHero() {
-  const welcome = !model() && !state.items.size && !store.get("skipWelcome", false);
+  const welcome = !model() && !state.items.size && !welcomeSkipped;   // not remembered: a reload with no model shows the shelf again
   document.body.classList.toggle("welcoming", welcome);
   $("hero").hidden = state.items.size > 0 || welcome;
   $("welcome").hidden = !welcome;
@@ -1123,7 +1124,7 @@ function renderWelcome() {
   box.append(logo, h("h1", {}, "Welcome to Ecco"), h("h2", {}, "Pick a model."),
     h("p", {}, "Ecco reads text out loud, entirely on your device. Download one voice to begin. You can add more later."),
     shelf,
-    h("button", { class: "welcome-skip", onclick: () => { store.set("skipWelcome", true); setHero(); updateChips(); } }, "I'll do it myself"));
+    h("button", { class: "welcome-skip", onclick: () => { welcomeSkipped = true; setHero(); updateChips(); } }, "I'll do it myself"));
   let hold = false;
   for (const ev of ["pointerenter", "pointerdown", "focusin"]) shelf.addEventListener(ev, () => { hold = true; });
   for (const ev of ["pointerleave", "focusout"]) shelf.addEventListener(ev, () => { hold = false; });
