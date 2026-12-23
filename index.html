@@ -25,6 +25,7 @@
     --surface-3: #dedad1;
     --line: rgba(28, 27, 25, 0.11);
     --line-strong: rgba(28, 27, 25, 0.2);
+    --pop-shadow: 0 1px 2px rgba(28, 27, 25, 0.06), 0 8px 22px -6px rgba(28, 27, 25, 0.16);
     --text: #1c1b19;
     --muted: #6b6860;
     --faint: #98948a;
@@ -49,6 +50,7 @@
     --surface-3: #35322e;
     --line: rgba(255, 255, 255, 0.11);
     --line-strong: rgba(255, 255, 255, 0.2);
+    --pop-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px -6px rgba(0, 0, 0, 0.55);
     --text: #ece9e3;
     --muted: #a8a49b;
     --faint: #77736a;
@@ -127,7 +129,7 @@
   .chat-row .more:hover { color: var(--text); background: var(--hover); }
   .chat-row:hover .more, .chat-row:focus-within .more { opacity: 1; }
   @media (hover: none) { .chat-row .more { display: none; } }
-  .chat-menu { position: fixed; z-index: 120; min-width: 190px; padding: 6px; border-radius: 20px; background: var(--surface-3); display: flex; flex-direction: column; gap: 2px; animation: rise .14s ease both; }
+  .chat-menu { position: fixed; z-index: 120; min-width: 190px; padding: 6px; border-radius: 20px; background: var(--surface-3); box-shadow: var(--pop-shadow); display: flex; flex-direction: column; gap: 2px; animation: rise .14s ease both; }
   .chat-menu button { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; border-radius: 16px; font-size: 14.5px; text-align: left; width: 100%; }
   .chat-menu button:hover, .chat-menu button:focus-visible { background: var(--hover); }
   .chat-menu .icon { width: 18px; height: 18px; color: var(--muted); }
@@ -259,7 +261,7 @@
   .dlp-q button:hover { color: var(--danger); }
   #voice-pop { width: min(300px, calc(100vw - 16px)); padding: 0; transform-origin: bottom left; transform: translateY(6px) scale(.98); }
   #voice-pop.open { transform: none; }
-  #voice-pop { background: var(--surface-2); border: 1px solid var(--line-strong); }
+  #voice-pop { background: var(--surface-2); box-shadow: var(--pop-shadow); }
   #voice-pop { max-height: min(78dvh, 640px); }
   .vp-list { overflow-y: auto; padding: 8px 8px 4px; flex: 0 1 auto; }
   .vp-empty { padding: 18px 20px; font-size: 13px; color: var(--muted); }
