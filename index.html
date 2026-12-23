@@ -375,7 +375,7 @@
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 4px; }
   ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-  .thread { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding: 8px 16px 24px; }
+  .thread { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding: 8px 16px 52px; }
   .thread-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; min-height: 100%; }
 
   .hero { margin: auto 0; padding: 6vh 0 2vh; display: flex; flex-direction: column; gap: 10px; animation: rise .5s ease both; }
@@ -429,7 +429,9 @@
   .note.err { background: color-mix(in srgb, var(--danger) 12%, var(--bg)); color: var(--danger); }
 
   /* ── composer ── */
-  .dock { flex-shrink: 0; position: relative; z-index: 1; overflow: hidden; padding: 0 16px calc(10px + env(safe-area-inset-bottom)); }
+  /* the dock overlaps the bottom of the conversation by the corner radius, so text scrolls behind the rounded corners */
+  .dock { flex-shrink: 0; position: relative; z-index: 1; overflow: hidden; margin-top: -28px; padding: 28px 16px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; }
+  .dock-inner { pointer-events: auto; }
   .dock-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 
   .status-card { background: var(--surface-2); border-radius: 20px; padding: 10px 12px; margin: 0 0 4px -10px; display: flex; flex-direction: column; gap: 8px; animation: rise .3s ease both; }
@@ -551,8 +553,8 @@
     .side-scrim { display: block; position: fixed; inset: 6px 0; /* leaves the very top/bottom edge to the drawer so iOS tints its bars with the drawer colour */ z-index: 65; background: rgba(0,0,0,.45); opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
     .shell.side-open .side-scrim { opacity: 1; visibility: visible; }
     #side-close { display: grid; }
-    .thread { padding: 4px 14px 16px; }
-    .dock { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); }
+    .thread { padding: 4px 14px 44px; }
+    .dock { padding: 28px 10px calc(8px + env(safe-area-inset-bottom)); }
     .fine .long { display: none; }
     #model-menu { left: 8px; width: calc(100vw - 16px); }
     #storage-sheet {
