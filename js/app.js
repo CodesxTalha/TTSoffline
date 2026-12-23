@@ -39,6 +39,12 @@ const ICONS = {
   redo: '<svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.5-5.8"/><path d="M20 4v5h-5"/></svg>',
   trash: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/><path d="M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12"/><path d="M10 11v6M14 11v6"/></svg>',
   copy: '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V7a3 3 0 013-3h8"/></svg>',
+  user: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0115 0"/></svg>',
+  gear: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
+  wave: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 11v2M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>',
+  data: '<svg class="icon" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg>',
+  info: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>',
+  close: '<svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   edit: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 00-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
 };
 
@@ -140,23 +146,12 @@ function setMenu(name, anchor = null) {
   $("model-btn").setAttribute("aria-expanded", models);
   $("settings-btn").setAttribute("aria-expanded", settings);
   $("scrim").hidden = !name;
-  $("scrim").className = "scrim" + (settings || storageOpen ? " dim-mobile" : "");
+  $("scrim").className = "scrim" + (settings ? " blur" : storageOpen ? " dim-mobile" : "");
   if (models) { openFamily = null; renderModelMenu(); }
-  if (settings) { renderSettings(); placeSettings(); }
+  if (settings) renderSettings();
   if (storageOpen) { renderStorage(); refreshStorage(); calcShell(); }
   if (voiceOpen) renderVoicePop();
   if (dlOpen) renderDlPop();
-}
-/** On desktop the settings open as a drop-up above the voice button in the chat bar (a bottom sheet on phones). */
-function placeSettings() {
-  const sheet = $("settings-sheet");
-  const up = !mobileNav.matches;
-  sheet.classList.toggle("up", up);
-  sheet.style.cssText = "";
-  if (!up) return;
-  const chip = $("voice-chip").getBoundingClientRect(), box = document.querySelector(".composer").getBoundingClientRect();
-  const w = Math.min(380, innerWidth - 16);
-  sheet.style.cssText = `top:auto;right:auto;left:${Math.max(8, Math.min(chip.left, innerWidth - w - 8))}px;bottom:${innerHeight - box.top + 8}px;max-height:${Math.max(220, box.top - 16)}px`;
 }
 $("storage-btn").onclick = () => setMenu(openMenu === "storage" ? null : "storage");
 $("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
@@ -393,42 +388,71 @@ function speedPills(after) {
   return wrap;
 }
 
-function appearanceCard() {
+/* ───────────────────────── settings (modal with sections) ───────────────────────── */
+let setTab = "general";
+const SET_TABS = [["profile", "Profile", "user"], ["general", "General", "gear"], ["voice", "Voice", "wave"], ["data", "Data", "data"], ["about", "About", "info"]];
+
+function setRow(title, hint, control) {
+  return h("div", { class: "set-row" }, h("div", { class: "rt" }, h("div", { class: "h" }, title), hint && h("div", { class: "s" }, hint)), control);
+}
+const setGroup = (...rows) => h("div", { class: "sg" }, rows);
+function switchEl(on, onchange) {
+  const b = h("button", { class: "switch", role: "switch", "aria-checked": !!on });
+  b.onclick = () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", v); onchange(v); };
+  return b;
+}
+function themeSeg() {
   const cur = store.get("theme", "auto");
   const seg = h("div", { class: "seg", role: "group", "aria-label": "Theme" });
   for (const [k, l] of [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]]) {
     seg.append(h("button", { "aria-pressed": cur === k, onclick: () => { store.set("theme", k); applyTheme(); renderSettings(); } }, l));
   }
-  return h("div", { class: "set-card" }, h("div", { class: "set-label" }, h("span", {}, "Appearance")), seg);
+  return seg;
+}
+function sliderBlock(label, min, max, step, value, fmt, hint, ends, onset, extra) {
+  const val = h("span", { class: "val" }, fmt(value));
+  const input = h("input", { type: "range", min, max, step, value, "aria-label": label });
+  input.oninput = () => { val.textContent = fmt(input.value); onset(+input.value); };
+  return h("div", { class: "sl" }, h("div", { class: "set-label" }, h("span", {}, label), val), input,
+    ends && h("div", { class: "set-ends" }, h("span", {}, ends[0]), h("span", {}, ends[1])), extra, hint && h("div", { class: "set-hint" }, hint));
 }
 
-function renderSettings() {
-  const sheet = $("settings-sheet");
-  const m = model();
-  sheet.replaceChildren();
-  if (!m) {
-    sheet.append(h("div", { class: "set-head" }, h("div", {}, h("div", { class: "t" }, "Settings"), h("div", { class: "s" }, "Download a model to see its voice controls"))));
-    sheet.append(appearanceCard());
-    return;
-  }
-  const installed = state.installed.get(m.id);
-
-  sheet.append(h("div", { class: "set-head" }, logoEl(m, 36),
-    h("div", {}, h("div", { class: "t" }, "Settings"), h("div", { class: "s" }, `${m.title} · ${m.params} params`))));
-
-  // Speech controls — only what this model actually supports
-  const controls = [];
-  const slider = (label, min, max, step, value, fmt, hint, ends, onset, extra) => {
-    const val = h("span", { class: "val" }, fmt(value));
-    const input = h("input", { type: "range", min, max, step, value, "aria-label": label });
-    input.oninput = () => { val.textContent = fmt(input.value); onset(+input.value); };
-    return h("div", {}, h("div", { class: "set-label" }, h("span", {}, label), val), input,
-      ends && h("div", { class: "set-ends" }, h("span", {}, ends[0]), h("span", {}, ends[1])), extra, hint && h("div", { class: "set-hint" }, hint));
+function profileSection() {
+  const name = store.get("name", "");
+  const initial = h("div", { class: "avatar" }, (name.trim()[0] || "").toUpperCase());
+  if (!name.trim()) initial.innerHTML = ICONS.user;
+  const field = h("input", { class: "field", type: "text", maxlength: "30", value: name, placeholder: "Your name", "aria-label": "Your name", autocomplete: "off" });
+  field.oninput = () => {
+    store.set("name", field.value.trim());
+    const n = field.value.trim();
+    initial.innerHTML = ""; if (n) initial.textContent = n[0].toUpperCase(); else initial.innerHTML = ICONS.user;
+    $("profile-name").textContent = n || "Guest";
+    setGreeting();
   };
+  return [
+    h("div", { class: "profile-top" }, initial, h("div", {}, h("div", { class: "pn", id: "profile-name" }, name.trim() || "Guest"), h("div", { class: "s" }, "Stored on this device only. There are no accounts."))),
+    setGroup(setRow("Name", "Used in the greeting on the home screen.", field)),
+  ];
+}
+
+function generalSection() {
+  return [
+    setGroup(
+      setRow("Appearance", "Match your system or pick a theme.", themeSeg()),
+      setRow("Play new clips automatically", "Start playback as soon as a clip is ready.", switchEl(store.get("autoplay", true), (v) => store.set("autoplay", v)))),
+  ];
+}
+
+function voiceSection() {
+  const m = model();
+  if (!m) return [setGroup(setRow("No voice model yet", "Download one from the model list (top left) to see its voice controls.", null))];
+  const installed = state.installed.get(m.id);
+  const out = [h("div", { class: "set-head", style: "padding:0 0 4px" }, logoEl(m, 36), h("div", {}, h("div", { class: "t" }, m.title), h("div", { class: "s" }, `${m.params} params · ${m.by}`)))];
+  const controls = [];
   if (!m.noSpeed) {
     let sp;
     const rebuild = () => { const n = speedCtl(); sp.replaceWith(n); sp = n; };
-    const speedCtl = () => slider("Speed", 0.5, 2, 0.05, state.speed, (v) => `${(+v).toFixed(2)}×`, null, ["Slower", "Faster"],
+    const speedCtl = () => sliderBlock("Speed", 0.5, 2, 0.05, state.speed, (v) => `${(+v).toFixed(2)}×`, null, ["Slower", "Faster"],
       (v) => { state.speed = v; store.set("speed", v); updateChips(); }, speedPills(rebuild));
     sp = speedCtl();
     controls.push(sp);
@@ -436,38 +460,133 @@ function renderSettings() {
   for (const ex of m.extras) {
     const cur = extraValue(m, ex);
     if (ex.type === "range") {
-      controls.push(slider(ex.label, ex.min, ex.max, ex.step, cur, ex.fmt || String, ex.hint, ex.ends, (v) => store.set(`extra.${m.id}.${ex.id}`, v)));
+      controls.push(sliderBlock(ex.label, ex.min, ex.max, ex.step, cur, ex.fmt || String, ex.hint, ex.ends, (v) => store.set(`extra.${m.id}.${ex.id}`, v)));
     } else {
-      const s = h("select", { class: "select", "aria-label": ex.label });
-      for (const o of ex.options) s.append(h("option", { value: o.v, selected: o.v === cur }, o.l));
-      s.onchange = () => { store.set(`extra.${m.id}.${ex.id}`, s.value); updateChips(); };
-      controls.push(h("div", {}, h("div", { class: "set-label" }, h("span", {}, ex.label)), s));
+      const sel = h("select", { class: "select", "aria-label": ex.label });
+      for (const o of ex.options) sel.append(h("option", { value: o.v, selected: o.v === cur }, o.l));
+      sel.onchange = () => { store.set(`extra.${m.id}.${ex.id}`, sel.value); updateChips(); };
+      controls.push(h("div", { class: "sl" }, h("div", { class: "set-label" }, h("span", {}, ex.label)), sel));
     }
   }
-  if (controls.length) {
-    const card = h("div", { class: "set-card" });
-    controls.forEach((c, i) => { if (i) card.append(h("div", { class: "set-gap" })); card.append(c); });
-    sheet.append(card);
-  } else {
-    sheet.append(h("div", { class: "set-card" }, h("div", { class: "set-hint", style: "margin:0" }, "This model has a single fixed voice and no tunable settings. Everything else is automatic.")));
+  out.push(controls.length ? h("div", { class: "sg sg-pad" }, controls) : setGroup(setRow("Fixed voice", "This model has a single voice and no tunable settings.", null)));
+  const rm = h("button", { class: "btn danger" }, `Remove`);
+  rm.onclick = () => confirmTap(rm, "Tap again", () => { setMenu(null); removeModel(m.id); });
+  out.push(setGroup(setRow(installed ? "Saved on this device" : "Not downloaded", installed ? `${fmtBytes(m.size)} · works offline` : `${fmtBytes(m.size)} one-time download`,
+    installed && !state.busy && !isDownloading() ? rm : null)));
+  return out;
+}
+
+/* A tiny uncompressed .zip writer, so one click exports everything without a library. */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u8) => { let c = ~0; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+async function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const d = new Date();
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(ch.buffer, name);
+    offset += 30 + name.length + data.length;
   }
+  const csize = central.reduce((n, p) => n + (p.byteLength ?? p.length), 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, csize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
 
-  sheet.append(appearanceCard());
-
-  // This model on the device
-  const card = h("div", { class: "set-card" }, h("div", { class: "set-model" },
-    h("div", { class: "txt" }, h("div", { class: "h" }, installed ? "Saved on this device" : "Not downloaded"),
-      h("div", { class: "s" }, installed ? `${fmtBytes(m.size)} · works offline` : `${fmtBytes(m.size)} one-time download`))));
-  if (installed && !state.busy && !isDownloading()) {
-    const del = h("button", { class: "set-danger" }, `Remove ${m.short}`);
-    del.onclick = () => confirmTap(del, "Tap again to remove", () => { setMenu(null); removeModel(m.id); });
-    card.append(del);
+async function exportAll(btn) {
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Preparing…";
+  try {
+    const enc = new TextEncoder(), files = [], chats = [];
+    const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "chat";
+    for (const c of [...state.chats].sort((a, b) => a.created - b.created)) {
+      const clips = [];
+      let n = 0;
+      for (const it of state.history.filter((i) => i.chatId === c.id).sort((a, b) => a.timestamp - b.timestamp)) {
+        let audio = null;
+        if (it.audioBlob) {
+          audio = `audio/${slug(c.title)}-${c.id}/${String(++n).padStart(3, "0")}.wav`;
+          files.push({ name: audio, data: new Uint8Array(await it.audioBlob.arrayBuffer()) });
+        }
+        clips.push({ text: it.text, model: it.modelName, voice: it.voice, speed: it.speed, created: new Date(it.timestamp).toISOString(), seconds: it.duration ? +it.duration.toFixed(2) : null, audio });
+      }
+      chats.push({ title: c.title, created: new Date(c.created).toISOString(), updated: new Date(c.updated).toISOString(), clips });
+    }
+    const info = { app: "Ecco", exportedAt: new Date().toISOString(), profile: { name: store.get("name", "") || null }, settings: { theme: store.get("theme", "auto"), speed: state.speed }, chats };
+    files.unshift({ name: "ecco-data.json", data: enc.encode(JSON.stringify(info, null, 2)) });
+    const blob = await makeZip(files);
+    const a = h("a", { href: URL.createObjectURL(blob), download: `ecco-export-${new Date().toISOString().slice(0, 10)}.zip` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast(`Exported ${chats.length} chat${chats.length === 1 ? "" : "s"} and ${files.length - 1} audio file${files.length === 2 ? "" : "s"}.`);
+  } catch (err) {
+    console.error(err);
+    toast("Couldn't create the export. Try again.");
   }
-  sheet.append(card);
+  btn.disabled = false; btn.textContent = label;
+}
 
-  const about = h("div", { class: "set-about" }, `${m.by} · ${m.license} · `, h("a", { href: m.link, target: "_blank", rel: "noopener noreferrer" }, "model page"),
-    h("br"), "Speech is generated on this device and never uploaded.");
-  sheet.append(about);
+function dataSection() {
+  const used = storage.known ? `${fmtBytes(storage.usage)} used · ${storage.locked ? "full" : `${fmtBytes(storage.free)} free`}` : "Your browser doesn't report storage.";
+  const manage = h("button", { class: "btn tonal", onclick: () => setMenu("storage") }, "Manage");
+  const exp = h("button", { class: "btn" }, "Export");
+  exp.onclick = () => exportAll(exp);
+  if (!state.chats.length) { exp.disabled = true; exp.title = "Nothing to export yet"; }
+  const del = h("button", { class: "btn danger" }, "Delete all");
+  del.onclick = () => confirmTap(del, "Tap again", async () => {
+    if (state.busy) return toast("Please wait for the current speech to finish.");
+    for (const c of [...state.chats]) await deleteChat(c.id);
+    toast("All chats deleted.");
+    renderSettings();
+  });
+  if (!state.chats.length) del.disabled = true;
+  return [
+    setGroup(setRow("Storage", used, manage)),
+    setGroup(
+      setRow("Export all data", "Every chat, its text and audio clips, as one .zip file you keep.", exp),
+      setRow("Delete all chats", "Removes every chat and clip. Downloaded models stay.", del)),
+  ];
+}
+
+function aboutSection() {
+  const link = (href, text) => h("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+  return [
+    setGroup(setRow("Ecco", "Text to speech that runs entirely on your device. Nothing you type is uploaded.", null),
+      setRow("Source code", null, link("https://github.com/CodesxTalha/ecco", "GitHub"))),
+    h("div", { class: "sg-title" }, "Voice models"),
+    setGroup(MODELS.map((m) => setRow(m.title, `${m.by} · ${m.license}`, link(m.link, "Model page")))),
+  ];
+}
+
+function renderSettings() {
+  const sheet = $("settings-sheet");
+  const body = h("section", { class: "set-body" });
+  const nav = h("nav", { class: "set-nav", role: "tablist", "aria-label": "Settings sections" }, h("div", { class: "set-title" }, "Settings"));
+  for (const [id, label, icon] of SET_TABS) {
+    const b = h("button", { class: "set-tab", role: "tab", "aria-selected": setTab === id, onclick: () => { setTab = id; renderSettings(); } });
+    b.innerHTML = ICONS[icon];
+    b.append(h("span", {}, label));
+    nav.append(b);
+  }
+  const close = h("button", { class: "icon-btn set-x", "aria-label": "Close settings", title: "Close", onclick: () => setMenu(null) });
+  close.innerHTML = ICONS.close;
+  const content = { profile: profileSection, general: generalSection, voice: voiceSection, data: dataSection, about: aboutSection }[setTab]();
+  body.append(close, h("h2", {}, SET_TABS.find((t) => t[0] === setTab)[1]), ...content);
+  sheet.replaceChildren(h("div", { class: "set-modal" }, nav, body));
 }
 
 /* ───────────────────────── top bar / composer chips ───────────────────────── */
@@ -599,6 +718,12 @@ function updateChips() {
   $("side-logo").replaceChildren(brandEl(26));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
   $("input").placeholder = !m ? "Download a model to start" : state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Type something to say…" : state.status.kind === "loading" ? "Type something to say…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
+}
+
+function setGreeting() {
+  const hour = new Date().getHours(), name = store.get("name", "");
+  const base = hour < 5 ? (name ? "Hello" : "Hello, night owl") : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  $("hero-hi").textContent = name ? `${base}, ${name}` : base;
 }
 
 function buildSuggestions() {
@@ -1174,7 +1299,7 @@ async function synthesize(rawText) {
     await dbPut(item);
     pruneOld();
     scrollDown();
-    bubble.player?.audio.play().catch(() => {});
+    if (store.get("autoplay", true)) bubble.player?.audio.play().catch(() => {});
   } catch (err) {
     console.error(err);
     state.items.delete("pending");
@@ -1208,7 +1333,7 @@ $("send").onclick = () => synthesize();
 /* ───────────────────────── boot ───────────────────────── */
 async function boot() {
   const hour = new Date().getHours();
-  $("hero-hi").textContent = hour < 5 ? "Hello, night owl" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  setGreeting();
   buildSuggestions();
 
   // Which models are already on this device?
