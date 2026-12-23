@@ -553,7 +553,7 @@ const CHEV = '<svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/
 /** The chat-bar voice selector reflects what's going on: loading, ready, generating, current voice and tweaks. */
 function renderVoiceChip() {
   const m = model(), chip = $("voice-chip");
-  chip.hidden = !m;
+  chip.hidden = !m || !!state.quiet;
   if (!m) return;
   const v = state.voices.find((x) => x.id === state.voice);
   const ready = state.status.kind === "ready";
@@ -599,11 +599,12 @@ function buildSuggestions() {
 /* ───────────────────────── status card ───────────────────────── */
 /** Loading is shown quietly inside the input box (a thin line plus a small note) so typing stays possible. */
 function loadUI(on, text, pct) {
-  $("load-line").hidden = !on;
+  state.quiet = on;
   $("load-note").hidden = !on;
+  $("voice-chip").hidden = on || !model();   // the loader takes the chip's place until the model is ready
   if (!on) return;
-  $("load-line").classList.toggle("ind", pct == null);
-  $("load-line").firstElementChild.style.width = pct == null ? "" : `${pct}%`;
+  $("load-bar").classList.toggle("ind", pct == null);
+  $("load-bar").firstElementChild.style.width = pct == null ? "" : `${pct}%`;
   $("load-text").textContent = text;
 }
 
@@ -611,7 +612,7 @@ function renderStatus() {
   const card = $("status-card");
   const s = state.status, m = model();
   const quiet = m && (s.kind === "loading" || s.kind === "downloading");
-  loadUI(quiet, s.kind === "downloading" ? `Downloading ${m?.short} · ${Math.floor(s.pct || 0)}%` : `Starting ${m?.short}…`, s.kind === "downloading" && s.total ? s.pct || 0 : null);
+  loadUI(quiet, s.kind === "downloading" ? `Downloading ${Math.floor(s.pct || 0)}%` : "Starting engine", s.kind === "downloading" && s.total ? s.pct || 0 : null);
   if (quiet) { card.hidden = true; card.innerHTML = ""; return; }
   if (s.kind === "ready") { card.hidden = true; card.innerHTML = ""; return; }
   card.hidden = false;
@@ -714,7 +715,7 @@ async function loadCurrent() {
   inflight.set(id);
   try {
     const voices = await eng.load(
-      (message) => { if (token === state.loadToken && state.status.kind === "loading") { state.status.message = message; $("load-text").textContent = message.length > 40 ? `Starting ${model().short}…` : message; } },
+      (message) => { if (token === state.loadToken && state.status.kind === "loading") { state.status.message = message; $("load-text").textContent = message.length > 22 ? "Starting engine" : message.replace(/…$/, ""); } },
       (p) => { if (token === state.loadToken) { state.status = { kind: "downloading", ...p }; patchProgress(p); } });
     if (token !== state.loadToken || id !== state.modelId) return;
     state.voices = voices.length ? voices : m.voiceList ? m.voiceList([]) : [];
