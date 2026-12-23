@@ -1092,35 +1092,6 @@ const KEEP_AUDIO = 8;
 
 /* ───────────────────────── thread rendering ───────────────────────── */
 const inner = () => $("thread-inner");
-/* Phones: the app is a fixed screen and the conversation scrolls natively (smooth, no lag). Behind it sits an invisible tall page that
-   we creep down by itself, slowly and only downwards, so Safari sees page scrolling and keeps its toolbar small without any user action. */
-const proxyOn = matchMedia("(max-width: 720px) and (pointer: coarse)").matches || location.search.includes("pxy");
-function creepTo(target, ms) {
-  const from = scrollY, dist = target - from;
-  if (dist <= 0) return;
-  const t0 = performance.now();
-  const step = (now) => {
-    const k = Math.min(1, (now - t0) / ms);
-    scrollTo({ top: from + dist * (k * (2 - k)), behavior: "instant" });   // eases out: slow and gentle
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-if (proxyOn) {
-  document.documentElement.classList.add("proxy-scroll");
-  document.body.append($("scroll-proxy"));   // sits outside the fixed app so it gives the page its height
-  $("scroll-proxy").style.height = `${document.documentElement.clientHeight + 4000}px`;
-  // on load: a slow, tiny drift so the bar shrinks by itself
-  setTimeout(() => creepTo(40, 1800), 700);
-  // while the user scrolls the conversation, the hidden page keeps drifting down a little (never up, so the bar never grows back)
-  let lastTop = 0, queued = false;
-  $("thread").addEventListener("scroll", () => {
-    const top = $("thread").scrollTop, moved = Math.abs(top - lastTop); lastTop = top;
-    if (queued || moved < 1) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; if (scrollY < 3900) scrollTo({ top: scrollY + Math.min(6, moved * 0.2), behavior: "instant" }); });
-  }, { passive: true });
-}
 function scrollDown() {
   requestAnimationFrame(() => {
     const t = $("thread"); t.scrollTo({ top: t.scrollHeight });
