@@ -576,7 +576,8 @@
     html, body { height: auto; }
     body { overflow: visible; }
     .shell { display: block; height: auto; }
-    .app { height: auto; min-height: 100dvh; }
+    html { background: var(--bg); }
+    .app { height: auto; min-height: 100lvh; background: var(--bg); }   /* lvh: stays the same while the toolbar moves, so nothing re-flows mid-scroll */
     .topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); }
     .thread { overflow: visible; flex: 1 0 auto; }
     .dock { position: sticky; bottom: 0; }
