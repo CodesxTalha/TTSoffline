@@ -133,13 +133,6 @@ applyTheme();
 
 /* ───────────────────────── popovers ───────────────────────── */
 let openMenu = null;
-/** While the voice popup is open only the conversation fades: not the header, not the input. */
-function dimThread(on) {
-  let d = $("thread-dim");
-  if (!d) { d = h("div", { id: "thread-dim" }); document.body.append(d); }
-  if (on) { const r = $("thread").getBoundingClientRect(); Object.assign(d.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }); }
-  d.classList.toggle("on", on);
-}
 function setMenu(name, anchor = null) {
   openMenu = name;
   const dlOpen = name === "dl", models = name === "models", settings = name === "settings", voiceOpen = name === "voice", storageOpen = name === "storage";
@@ -154,7 +147,6 @@ function setMenu(name, anchor = null) {
   $("model-btn").setAttribute("aria-expanded", models);
   $("settings-btn").setAttribute("aria-expanded", settings);
   $("scrim").hidden = !name;
-  dimThread(voiceOpen);
   $("scrim").className = "scrim" + (settings ? " blur" : storageOpen ? " dim-mobile" : "");
   if (models) { openFamily = null; renderModelMenu(); }
   if (settings) renderSettings();
