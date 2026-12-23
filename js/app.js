@@ -156,7 +156,7 @@ function setMenu(name, anchor = null) {
 $("storage-btn").onclick = () => setMenu(openMenu === "storage" ? null : "storage");
 $("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
 $("settings-btn").onclick = () => setMenu(openMenu === "settings" ? null : "settings");
-$("voice-chip").onclick = () => state.voices.length > 1 ? setMenu(openMenu === "voice" ? null : "voice") : setMenu(openMenu === "settings" ? null : "settings", "chip");
+$("voice-chip").onclick = () => setMenu(openMenu === "voice" ? null : "voice");
 $("scrim").onclick = () => setMenu(null);
 document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (openMenu) setMenu(null); else if (mobileNav.matches && $("shell").classList.contains("side-open")) setSide(false, { save: false }); });
 
@@ -355,29 +355,74 @@ function renderVoicePop() {
   const pop = $("voice-pop"), m = model();
   pop.replaceChildren();
   const chip = $("voice-chip").getBoundingClientRect();
-  const w = Math.min(320, innerWidth - 16);
+  const w = Math.min(340, innerWidth - 16);
   pop.style.left = `${Math.max(8, Math.min(chip.left, innerWidth - w - 8))}px`;
   const box = document.querySelector(".composer").getBoundingClientRect();
   pop.style.bottom = `${innerHeight - box.top + 8}px`;
   pop.style.top = "auto";
+  const list = h("div", { class: "vp-list" });
   const groups = new Map();
   for (const v of state.voices) { if (!groups.has(v.group)) groups.set(v.group, []); groups.get(v.group).push(v); }
-  for (const [g, list] of groups) {
-    if (groups.size > 1) pop.append(h("div", { class: "vp-group" }, g));
-    for (const v of list) {
+  if (state.voices.length > 1) for (const [g, items] of groups) {
+    if (groups.size > 1) list.append(h("div", { class: "vp-group" }, g));
+    for (const v of items) {
       const row = h("button", { class: "vp-row", role: "option", "aria-selected": v.id === state.voice,
         onclick: () => { state.voice = v.id; store.set(`voice.${m.id}`, v.id); updateChips(); renderVoicePop(); } },
         h("span", {}, v.name));
       row.insertAdjacentHTML("beforeend", '<svg class="icon ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
-      pop.append(row);
+      list.append(row);
     }
   }
-  if (!m.noSpeed) {
-    const foot = h("div", { class: "vp-foot" }, h("div", { class: "lbl" }, h("span", {}, "Speed"), h("span", {}, `${state.speed.toFixed(2)}×`)));
-    foot.append(speedPills(() => renderVoicePop()));
-    pop.append(foot);
+  const foot = h("div", { class: "vp-foot" }, modelControls(m, () => renderVoicePop()));
+  if (list.children.length) pop.append(list);
+  if (foot.children.length) pop.append(foot);
+  else if (!list.children.length) pop.append(h("div", { class: "vp-empty" }, "This voice has no settings."));
+  list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+}
+
+/** A dropdown that matches the app (the native one can't be styled): the list opens inline below the button. */
+function pickEl(options, value, onchange) {
+  const cur = () => options.find((o) => o.v === value) || options[0];
+  const btn = h("button", { class: "pick", "aria-haspopup": "listbox", "aria-expanded": "false" });
+  const label = h("span", {}, cur().l);
+  btn.append(label); btn.insertAdjacentHTML("beforeend", CHEV);
+  const list = h("div", { class: "pick-list", role: "listbox", hidden: true });
+  for (const o of options) {
+    const row = h("button", { class: "pick-row", role: "option", "aria-selected": o.v === value }, o.l);
+    row.onclick = () => {
+      value = o.v; label.textContent = o.l; onchange(o.v);
+      for (const r of list.children) r.setAttribute("aria-selected", r === row);
+      list.hidden = true; btn.setAttribute("aria-expanded", "false");
+    };
+    list.append(row);
   }
-  pop.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  btn.onclick = () => {
+    list.hidden = !list.hidden; btn.setAttribute("aria-expanded", !list.hidden);
+    if (!list.hidden) list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  };
+  return h("div", { class: "pick-wrap" }, btn, list);
+}
+
+/** Speed plus the model's own options (language, quality…): shared by the chat-bar popup and Settings. */
+function modelControls(m, rerender) {
+  const out = [];
+  if (!m.noSpeed) {
+    let sp;
+    const build = () => sliderBlock("Speed", 0.5, 2, 0.05, state.speed, (v) => `${(+v).toFixed(2)}×`, null, ["Slower", "Faster"],
+      (v) => { state.speed = v; store.set("speed", v); updateChips(); }, speedPills(() => { const n = build(); sp.replaceWith(n); sp = n; }));
+    sp = build();
+    out.push(sp);
+  }
+  for (const ex of m.extras) {
+    const cur = extraValue(m, ex);
+    if (ex.type === "range") {
+      out.push(sliderBlock(ex.label, ex.min, ex.max, ex.step, cur, ex.fmt || String, ex.hint, ex.ends, (v) => store.set(`extra.${m.id}.${ex.id}`, v)));
+    } else {
+      out.push(h("div", { class: "sl" }, h("div", { class: "set-label" }, h("span", {}, ex.label)),
+        pickEl(ex.options, cur, (v) => { store.set(`extra.${m.id}.${ex.id}`, v); updateChips(); })));
+    }
+  }
+  return out;
 }
 
 function speedPills(after) {
@@ -395,7 +440,7 @@ const SET_TABS = [["profile", "Profile", "user"], ["general", "General", "gear"]
 function setRow(title, hint, control) {
   return h("div", { class: "set-row" }, h("div", { class: "rt" }, h("div", { class: "h" }, title), hint && h("div", { class: "s" }, hint)), control);
 }
-const setGroup = (...rows) => h("div", { class: "sg" }, rows);
+const setGroup = (...rows) => h("div", { class: "sg" }, rows.flat());
 function switchEl(on, onchange) {
   const b = h("button", { class: "switch", role: "switch", "aria-checked": !!on });
   b.onclick = () => { const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", v); onchange(v); };
@@ -448,26 +493,7 @@ function voiceSection() {
   if (!m) return [setGroup(setRow("No voice model yet", "Download one from the model list (top left) to see its voice controls.", null))];
   const installed = state.installed.get(m.id);
   const out = [h("div", { class: "set-head", style: "padding:0 0 4px" }, logoEl(m, 36), h("div", {}, h("div", { class: "t" }, m.title), h("div", { class: "s" }, `${m.params} params · ${m.by}`)))];
-  const controls = [];
-  if (!m.noSpeed) {
-    let sp;
-    const rebuild = () => { const n = speedCtl(); sp.replaceWith(n); sp = n; };
-    const speedCtl = () => sliderBlock("Speed", 0.5, 2, 0.05, state.speed, (v) => `${(+v).toFixed(2)}×`, null, ["Slower", "Faster"],
-      (v) => { state.speed = v; store.set("speed", v); updateChips(); }, speedPills(rebuild));
-    sp = speedCtl();
-    controls.push(sp);
-  }
-  for (const ex of m.extras) {
-    const cur = extraValue(m, ex);
-    if (ex.type === "range") {
-      controls.push(sliderBlock(ex.label, ex.min, ex.max, ex.step, cur, ex.fmt || String, ex.hint, ex.ends, (v) => store.set(`extra.${m.id}.${ex.id}`, v)));
-    } else {
-      const sel = h("select", { class: "select", "aria-label": ex.label });
-      for (const o of ex.options) sel.append(h("option", { value: o.v, selected: o.v === cur }, o.l));
-      sel.onchange = () => { store.set(`extra.${m.id}.${ex.id}`, sel.value); updateChips(); };
-      controls.push(h("div", { class: "sl" }, h("div", { class: "set-label" }, h("span", {}, ex.label)), sel));
-    }
-  }
+  const controls = modelControls(m);
   out.push(controls.length ? h("div", { class: "sg sg-pad" }, controls) : setGroup(setRow("Fixed voice", "This model has a single voice and no tunable settings.", null)));
   const rm = h("button", { class: "btn danger" }, `Remove`);
   rm.onclick = () => confirmTap(rm, "Tap again", () => { setMenu(null); removeModel(m.id); });
@@ -697,7 +723,7 @@ function renderVoiceChip() {
   if (lang) extra.push(String(extraValue(m, lang)).toUpperCase());
   chip.replaceChildren(h("span", { class: "nm" }, v ? v.name : "Voice"));
   if (extra.length) chip.append(h("span", { class: "x" }, `· ${extra.join(" · ")}`));
-  if (many) chip.insertAdjacentHTML("beforeend", CHEV);
+  chip.insertAdjacentHTML("beforeend", CHEV);
   chip.classList.toggle("idle", !ready);
   chip.title = many ? "Choose a voice" : "Voice settings";
 }

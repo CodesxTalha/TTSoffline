@@ -246,9 +246,11 @@
   .dlp-q > div { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; }
   .dlp-q button { color: var(--muted); font-size: 12px; padding: 2px 8px; border-radius: 10px; }
   .dlp-q button:hover { color: var(--danger); }
-  #voice-pop { width: min(320px, calc(100vw - 16px)); padding: 6px; transform-origin: bottom left; transform: translateY(6px) scale(.98); }
+  #voice-pop { width: min(340px, calc(100vw - 16px)); padding: 0; display: flex; flex-direction: column; overflow: hidden; transform-origin: bottom left; transform: translateY(6px) scale(.98); }
   #voice-pop.open { transform: none; }
-  #voice-pop { max-height: min(56dvh, 460px); }
+  #voice-pop { max-height: min(78dvh, 640px); }
+  .vp-list { overflow-y: auto; padding: 8px 8px 4px; min-height: 170px; flex: 0 1 auto; }
+  .vp-empty { padding: 18px 20px; font-size: 13px; color: var(--muted); }
   .vp-group { font-size: 11px; font-weight: 500; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; padding: 10px 12px 4px; }
   .vp-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; font-size: 14px; }
   .vp-row:hover { background: var(--hover); }
@@ -256,7 +258,19 @@
   .vp-row .ck { margin-left: auto; width: 16px; height: 16px; color: var(--accent); opacity: 0; }
   .vp-row[aria-selected="true"] .ck { opacity: 1; }
   .vp-sub { font-size: 12px; color: var(--muted); }
-  .vp-foot { padding: 8px 8px 6px; position: sticky; bottom: -6px; background: var(--surface); margin-top: 4px; }
+  .vp-foot { padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; flex-shrink: 0; max-height: 52%; background: var(--surface-2); }
+  .vp-list + .vp-foot { margin-top: 4px; }
+  .vp-foot .pills button, .sl .pills button { background: var(--bg); }
+  .vp-foot .pills button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .vp-foot .set-label { margin-bottom: 10px; }
+  .pick-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .pick { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px 0 16px; border-radius: 22px; background: var(--bg); font-size: 14px; color: var(--text); text-align: left; }
+  .pick .chev { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; }
+  .pick[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .pick-list { max-height: 200px; overflow-y: auto; background: var(--bg); border-radius: 18px; padding: 6px; }
+  .pick-row { display: block; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; color: var(--text); }
+  .pick-row:hover { background: var(--hover); }
+  .pick-row[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
   .vp-foot .lbl { font-size: 11px; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; padding: 0 4px 6px; display: flex; justify-content: space-between; }
   /* ── settings ── */
   .set-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px 6px; }
@@ -440,7 +454,7 @@
   .chip:hover { background: var(--hover); color: var(--text); }
   .chip .icon { width: 16px; height: 16px; }
   /* voice selector on the chat bar: plain text + chevron, like a model picker */
-  .vchip { height: 32px; padding: 0 8px 0 10px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; background: transparent; max-width: min(60vw, 280px); font-size: 13.5px; font-weight: 500; color: var(--text); transition: background .15s, opacity .2s; }
+  .vchip { height: 34px; padding: 0 10px 0 12px; border-radius: 17px; line-height: 1; display: inline-flex; align-items: center; gap: 6px; background: transparent; max-width: min(60vw, 280px); font-size: 13.5px; font-weight: 500; color: var(--text); transition: background .15s, opacity .2s; }
   .vchip:hover, .vchip[aria-expanded="true"] { background: var(--hover); }
   .vchip.idle { opacity: .5; }
   .vchip .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -478,9 +492,9 @@
   .set-tab { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14.5px; color: var(--muted); text-align: left; transition: background .15s, color .15s; white-space: nowrap; }
   .set-tab:hover { background: var(--hover); color: var(--text); }
   .set-tab[aria-selected="true"] { background: var(--surface-3); color: var(--text); font-weight: 500; }
-  .set-body { flex: 1; min-width: 0; overflow-y: auto; padding: 24px 32px 32px; position: relative; }
+  .set-body { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 24px 24px 32px; margin: 8px 8px 8px 0; position: relative; }
   .set-body h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 2px 44px 6px 0; }
-  .set-x { position: absolute; top: 16px; right: 16px; }
+  .set-x { position: sticky; top: 0; float: right; margin: 0 -8px 0 0; z-index: 1; }
   .sg { background: var(--surface-2); border-radius: 20px; padding: 6px 20px; margin-top: 16px; }
   .sg-pad { padding: 20px; display: flex; flex-direction: column; gap: 22px; }
   .sg-title { font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 22px 8px 0; }
@@ -488,7 +502,7 @@
   .set-row .rt { min-width: 0; }
   .set-row .h { font-size: 14.5px; font-weight: 500; }
   .set-row .s { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
-  .set-row a, .sg a { color: var(--accent); font-size: 13.5px; }
+  .set-row a, .sg a { color: var(--accent); font-size: 13.5px; text-decoration: none; }
   .set-row .seg { width: 230px; flex-shrink: 0; background: var(--bg); }
   .set-row .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
   .sl .pills button { background: var(--bg); }
