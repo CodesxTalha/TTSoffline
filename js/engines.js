@@ -698,7 +698,7 @@ export const MODELS = [
   },
   {
     id: "kitten-nano", Engine: StyleOrtEngine, title: "Kitten TTS Nano", short: "Kitten Nano", by: "KittenML", params: "15M", size: 28e6,
-    tag: "Fastest", blurb: "Tiny and instant. Eight voices in 28 MB.",
+    tag: "Light", blurb: "Small and quick. Eight voices in 28 MB.",
     logo: "assets/logos/kitten.webp", logoBg: "#FEFEFE", family: "kitten", license: "Apache-2.0", link: `${HF}/KittenML/kitten-tts-nano-0.8-int8`,
     defaults: { voice: "expr-voice-2-f", speed: 1 },
     src: { kind: "kitten", ...KITTEN_HF("kitten-tts-nano-0.8-int8", "kitten_tts_nano_v0_8.onnx"), modelBytes: 24369971, speedPriors: KITTEN_PRIORS },
@@ -706,7 +706,7 @@ export const MODELS = [
   },
   {
     id: "tiny-voca", Engine: TinyVocaEngine, title: "Tiny Voca", short: "Tiny Voca", by: "n4ze3m", params: "4.5M", size: 27e6,
-    tag: "Ultra light", blurb: "4.5M parameters, two English voices. Starts a small Python runtime in your browser.",
+    tag: "Fastest", blurb: "4.5M parameters, two English voices. The quickest model here.",
     logo: "assets/logos/tiny-voca.svg", logoBg: "#E2531F", license: "Apache-2.0", link: `${HF}/n4ze3m/tiny-voca`,
     defaults: { voice: "F2", speed: 1 },
     voiceList: null, extras: [],
