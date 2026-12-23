@@ -124,11 +124,17 @@ function applyTheme() {
   const pref = store.get("theme", "auto");
   const dark = pref === "dark" || (pref === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
+  // Tell the browser exactly which scheme this page is in. "light dark" let iOS mix its own dark rendering into a light page.
+  const scheme = pref === "auto" ? "light dark" : pref;
+  document.documentElement.style.colorScheme = dark ? "dark" : "light";
+  document.querySelector('meta[name="color-scheme"]').content = scheme;
   cssCache.clear();
   document.querySelector('meta[name="theme-color"]').content = dark ? "#141312" : "#fbfaf8";
   requestAnimationFrame(() => redrawers.forEach((f) => f()));
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+addEventListener("pageshow", applyTheme);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) applyTheme(); });
 applyTheme();
 
 /* ───────────────────────── popovers ───────────────────────── */
