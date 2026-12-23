@@ -8,6 +8,8 @@ const CORE = ["./", "index.html", "js/app.js", "js/engines.js", "js/inflect-fron
   "manifest.webmanifest", "assets/brand/icon.svg", "assets/brand/icon-192.png", "assets/brand/apple-touch-icon.png", "assets/logos/kitten.webp", "assets/logos/kokoro.webp", "assets/logos/gradium.webp", "assets/logos/supertone.webp",
   "assets/logos/tiny-voca.svg", "assets/logos/inflect.svg"];
 const CDN = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
+// The engines keep these big runtimes in their own cache (vs-runtime), so the shell must not hold a second copy.
+const RUNTIME = /\/npm\/onnxruntime-web@|\/pyodide\//;
 const PROTECTED = ["/js/vendor/", "/js/workers/"]; // loaded lazily, so never pruned just for being unused this visit
 
 self.addEventListener("install", (e) => {
@@ -21,6 +23,8 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith("vs-shell") && k !== SHELL) await caches.delete(k);
+    const c = await caches.open(SHELL);
+    for (const r of await c.keys()) if (RUNTIME.test(new URL(r.url).pathname)) await c.delete(r);
     await self.clients.claim();
   })());
 });
@@ -34,9 +38,10 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || req.headers.has("range")) return;
   const same = url.origin === location.origin;
   if (!same && !CDN.includes(url.hostname)) return; // model downloads etc. go straight to the network
+  if (!same && RUNTIME.test(url.pathname)) return;   // engine runtimes: the workers cache these themselves
   if (req.mode === "navigate") paused = false;
   if (!same) {
-    // Runtime files from the CDN (ONNX Runtime, Pyodide, fonts…) live at versioned URLs that never change: answer from the saved copy at once, no network race.
+    // CDN files (phonemizer, fonts…) live at versioned URLs that never change: answer from the saved copy at once, no network race.
     e.respondWith((async () => {
       const cache = await caches.open(SHELL);
       const hit = await cache.match(req, { ignoreVary: true });

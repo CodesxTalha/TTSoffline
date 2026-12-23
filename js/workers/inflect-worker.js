@@ -6,9 +6,36 @@
  * Mirrors onnx/inference_onnx.py from the model repo. Tokenisation happens on the page.
  */
 const ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
-importScripts(ORT_BASE + "ort.min.js");
-ort.env.wasm.wasmPaths = ORT_BASE;
-ort.env.wasm.numThreads = self.crossOriginIsolated ? 4 : 1;
+/* Offline: the CDN runtime (ONNX Runtime, Pyodide) is kept in our own cache and read from there as blob URLs,
+   so the engine starts with no connection, also in Safari, whose service worker never sees a worker's module imports. */
+const RT_CACHE = "vs-runtime";
+const rtNet = self.fetch.bind(self);
+async function rtGet(url) {
+  const cache = await caches.open(RT_CACHE);
+  const hit = await cache.match(url);
+  if (hit) return hit;
+  let res;
+  try { res = await rtNet(url, { mode: "cors", credentials: "omit" }); } catch { res = null; }
+  if (!res || !res.ok) throw new Error("This voice needs an internet connection once more to finish setting up. After that it works offline.");
+  await cache.put(url, res.clone()).catch(() => {});
+  return res;
+}
+async function rtURL(url, type) {
+  const b = await (await rtGet(url)).blob();
+  return URL.createObjectURL(b.type === type ? b : new Blob([b], { type }));
+}
+async function rtImport(...urls) {
+  const us = [];
+  for (const u of urls) us.push(await rtURL(u, "text/javascript"));
+  importScripts(...us);
+}
+/** Load an ONNX Runtime build and point it at its own wasm pair ("jsep" for ort.min.js, "" for ort.wasm.min.js, "asyncify" for ort.webgpu.min.js). */
+async function rtOrt(base, script, pair) {
+  await rtImport(base + script);
+  const n = base + "ort-wasm-simd-threaded" + (pair ? "." + pair : "");
+  ort.env.wasm.wasmPaths = { mjs: await rtURL(n + ".mjs", "text/javascript"), wasm: await rtURL(n + ".wasm", "application/wasm") };
+}
+const ready = rtOrt(ORT_BASE, "ort.min.js", "jsep").then(() => { ort.env.wasm.numThreads = 1; });
 
 let dur = null;
 let dec = null;
@@ -40,6 +67,7 @@ function edgeFade(w, sr, ms) {
 self.onmessage = async (e) => {
   const { type, id } = e.data;
   try {
+    await ready;
     if (type === "init") {
       const opts = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
       dur = await ort.InferenceSession.create(await fromCache(e.data.cacheName, e.data.durationUrl), opts);

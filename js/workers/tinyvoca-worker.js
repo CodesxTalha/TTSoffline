@@ -30,9 +30,48 @@ const DATA_FILES = ["lexicon.tsv", "lexicon.json", "align.json", "g2p.json", "g2
 // On phones (?lite=1) use the plain WASM build: no WebGPU, and half the runtime size (15 MB vs 30 MB),
 // which matters because Python (Pyodide) is already loaded in this same worker.
 const LITE = new URLSearchParams(self.location.search).has("lite");
-importScripts(PYODIDE_BASE + "pyodide.js", ORT_BASE + (LITE ? "ort.wasm.min.js" : "ort.webgpu.min.js"));
-ort.env.wasm.wasmPaths = ORT_BASE;
-ort.env.wasm.numThreads = 1;
+/* Offline: the CDN runtime (ONNX Runtime, Pyodide) is kept in our own cache and read from there as blob URLs,
+   so the engine starts with no connection, also in Safari, whose service worker never sees a worker's module imports. */
+const RT_CACHE = "vs-runtime";
+const rtNet = self.fetch.bind(self);
+async function rtGet(url) {
+  const cache = await caches.open(RT_CACHE);
+  const hit = await cache.match(url);
+  if (hit) return hit;
+  let res;
+  try { res = await rtNet(url, { mode: "cors", credentials: "omit" }); } catch { res = null; }
+  if (!res || !res.ok) throw new Error("This voice needs an internet connection once more to finish setting up. After that it works offline.");
+  await cache.put(url, res.clone()).catch(() => {});
+  return res;
+}
+async function rtURL(url, type) {
+  const b = await (await rtGet(url)).blob();
+  return URL.createObjectURL(b.type === type ? b : new Blob([b], { type }));
+}
+async function rtImport(...urls) {
+  const us = [];
+  for (const u of urls) us.push(await rtURL(u, "text/javascript"));
+  importScripts(...us);
+}
+/** Load an ONNX Runtime build and point it at its own wasm pair ("jsep" for ort.min.js, "" for ort.wasm.min.js, "asyncify" for ort.webgpu.min.js). */
+async function rtOrt(base, script, pair) {
+  await rtImport(base + script);
+  const n = base + "ort-wasm-simd-threaded" + (pair ? "." + pair : "");
+  ort.env.wasm.wasmPaths = { mjs: await rtURL(n + ".mjs", "text/javascript"), wasm: await rtURL(n + ".wasm", "application/wasm") };
+}
+const PY_SCRIPTS = new Map();   // Pyodide calls importScripts() itself, synchronously: hand it the cached copy
+const rtImportScripts = self.importScripts.bind(self);
+self.importScripts = (...us) => rtImportScripts(...us.map((u) => PY_SCRIPTS.get(String(u)) || u));
+self.fetch = (input, init) => {
+  const u = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  return u.startsWith(PYODIDE_BASE) ? rtGet(u) : rtNet(input, init);
+};
+const ready = (async () => {
+  await rtOrt(ORT_BASE, LITE ? "ort.wasm.min.js" : "ort.webgpu.min.js", LITE ? "" : "asyncify");
+  ort.env.wasm.numThreads = 1;
+  await rtImport(PYODIDE_BASE + "pyodide.js");
+  PY_SCRIPTS.set(PYODIDE_BASE + "pyodide.asm.js", await rtURL(PYODIDE_BASE + "pyodide.asm.js", "text/javascript"));
+})();
 
 let cacheName = "";
 let session = null;
@@ -204,6 +243,7 @@ async function speak(msg) {
 self.onmessage = async (e) => {
   const msg = e.data;
   try {
+    await ready;
     if (msg.type === "load") {
       cacheName = msg.cacheName;
       await load();

@@ -641,9 +641,11 @@ const stOpen = new Set();
 let shellBytes = 0;
 async function calcShell() {
   try {
-    const c = await caches.open("vs-shell");
     let n = 0;
-    for (const r of await c.keys()) { const res = await c.match(r); if (res) n += (await res.blob()).size; }
+    for (const name of ["vs-shell", "vs-runtime"]) {
+      const c = await caches.open(name);
+      for (const r of await c.keys()) { const res = await c.match(r); if (res) n += (await res.blob()).size; }
+    }
     shellBytes = n;
   } catch { shellBytes = 0; }
   if (openMenu === "storage") renderStorage();
@@ -697,7 +699,7 @@ function renderStorage() {
 }
 async function deleteShell() {
   navigator.serviceWorker?.controller?.postMessage({ type: "pause" });
-  try { await caches.delete("vs-shell"); } catch { /* ignore */ }
+  try { await caches.delete("vs-shell"); await caches.delete("vs-runtime"); } catch { /* ignore */ }
   shellBytes = 0;
   toast("Saved page deleted. It will be saved again on your next reload.", 5000);
 }
@@ -949,6 +951,7 @@ function trimSilence(a, sr, thr = 0.006, pad = 0.12) {
   return a.subarray(Math.max(0, s - p), Math.min(a.length, e + p + 1));
 }
 const BARS = 120;
+const PEAKS_V = 2;   // bump when the bar scaling changes, so saved waveforms are redrawn once
 function peaksOf(getAbs, n) {
   const avg = [], step = Math.max(1, Math.floor(n / BARS));
   for (let b = 0; b < BARS; b++) {
@@ -1199,7 +1202,8 @@ function resultBubble(item) {
     const player = buildPlayer(url, item.peaks || Array(BARS).fill(0.3), item.duration || 0);
     el.player = player;
     body.append(player.el);
-    if (!item.peaks) peaksFromWav(item.audioBlob).then(({ peaks, duration }) => { const np = buildPlayer(url, peaks, duration); player.el.replaceWith(np.el); el.player = np; });
+    // Older clips get their waveform worked out once, then saved with the clip so later reloads draw it at once.
+    if (!item.peaks) peaksFromWav(item.audioBlob).then(({ peaks, duration }) => { item.peaks = peaks; item.duration = duration; item.peaksV = PEAKS_V; if (item.id !== "pending") dbPut(item); const np = buildPlayer(url, peaks, duration); player.el.replaceWith(np.el); el.player = np; });
     const dl = h("a", { class: "act", href: url, download: `voice-${item.id}.wav`, title: "Download WAV", "aria-label": "Download" });
     dl.innerHTML = ICONS.download;
     meta.append(dl);
@@ -1407,7 +1411,7 @@ async function synthesize(rawText) {
     const voiceName = state.voices.find((v) => v.id === state.voice)?.name || "";
     const item = {
       id, chatId: chat.id, text, modelId: m.id, modelName: m.short, voice: voiceName, speed: state.speed.toFixed(2), timestamp: Date.now(),
-      audioBlob: encodeWav(samples, sampleRate), peaks: peaksFromFloat(samples), duration: samples.length / sampleRate,
+      audioBlob: encodeWav(samples, sampleRate), peaks: peaksFromFloat(samples), peaksV: PEAKS_V, duration: samples.length / sampleRate,
       genMs: Math.round(performance.now() - t0), sampleRate,
     };
     const bubble = resultBubble(item);
@@ -1460,6 +1464,7 @@ async function boot() {
   buildSuggestions();
 
   // Which models are already on this device?
+  const saved$ = Promise.all([dbAll(), chatAll()]);   // read the saved chats while the installed-model checks run
   await Promise.all(MODELS.map(async (m) => state.installed.set(m.id, await getEngine(m.id).isInstalled().catch(() => false))));
 
   // Phones can't run the desktop-only models; drop any half-downloaded files an earlier build left behind.
@@ -1486,9 +1491,10 @@ async function boot() {
   if (first) starting = selectModel(first, { initial: true }).catch((err) => console.error("Model start failed:", err));
   else { state.modelId = null; setStatus({ kind: "nomodel" }); }
 
-  const hist = (await dbAll()).sort((a, b) => a.timestamp - b.timestamp);
+  const [all, chats] = await saved$;
+  const hist = all.sort((a, b) => a.timestamp - b.timestamp);
   state.history = hist;
-  state.chats = await chatAll();
+  state.chats = chats;
   // Clips saved before chats existed move into one chat so nothing is lost.
   const orphans = hist.filter((it) => !it.chatId || !state.chats.some((c) => c.id === it.chatId));
   if (orphans.length) {
@@ -1496,7 +1502,7 @@ async function boot() {
     if (!state.chats.some((c) => c.id === legacy.id)) { state.chats.push(legacy); chatPut(legacy); }
     for (const it of orphans) { it.chatId = legacy.id; dbPut(it); }
   }
-  for (const it of hist) delete it.peaks;   // recompute from the stored audio so older clips use the current bar scaling
+  for (const it of hist) if (it.peaksV !== PEAKS_V) delete it.peaks;   // only clips saved with an older bar scaling are redrawn (once)
   const lastChat = store.get("chat", null);
   state.chatId = state.chats.some((c) => c.id === lastChat) ? lastChat : null;
   initSide();
@@ -1506,24 +1512,6 @@ async function boot() {
   refreshStorage();
   document.body.classList.add("ready");
   await starting;
-  setTimeout(warmOffline, 6000);
-}
-
-/** Make sure the speech runtime (ONNX Runtime from the CDN) is saved on this device, so installed models also start with no connection. */
-async function warmOffline() {
-  if (!navigator.onLine || !navigator.serviceWorker?.controller) return;
-  if (!MODELS.some((m) => state.installed.get(m.id) && !["phonon", "tiny-voca"].includes(m.id))) return;
-  const base = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
-  // ort.min.js always loads the "jsep" runtime pair for its WebAssembly backend, on phones too.
-  const files = ["ort.min.js", "ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm"];
-  for (const f of files) {
-    try {
-      if (await caches.match(base + f)) continue;
-      const res = await fetch(base + f, { mode: "cors" });
-      const rd = res.body.getReader();   // read it all (and drop it) so the service worker finishes saving it, without holding 30 MB in memory
-      while (!(await rd.read()).done);
-    } catch { return; }
-  }
 }
 
 setTimeout(() => document.body.classList.add("ready"), 4000);   // never leave the page blank if boot stalls
