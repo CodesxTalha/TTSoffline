@@ -263,6 +263,13 @@
   .vp-foot .pills button, .sl .pills button { background: var(--bg); }
   .vp-foot .pills button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
   .vp-foot .set-label, .sl .set-label { margin-bottom: 10px; }
+  .cols { display: grid; gap: 14px; }
+  .cols.n2, .cols.n3 { grid-template-columns: 1fr 1fr; }
+  .cols.n3 > :last-child { grid-column: 1 / -1; }
+  .col { min-width: 0; }
+  .ol { max-height: 210px; overflow-y: auto; background: var(--bg); border-radius: 18px; padding: 6px; }
+  .ol .vp-row { padding: 8px 12px; }
+  .ol .vp-group { padding: 8px 12px 4px; }
   .pick-wrap { display: flex; flex-direction: column; gap: 4px; }
   .pick { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px 0 16px; border-radius: 22px; background: var(--bg); font-size: 14px; color: var(--text); text-align: left; }
   .pick .chev { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; }

@@ -355,7 +355,9 @@ function renderVoicePop() {
   const pop = $("voice-pop"), m = model();
   pop.replaceChildren();
   const chip = $("voice-chip").getBoundingClientRect();
-  const w = Math.min(300, innerWidth - 16);
+  const cols = Math.min(2, (state.voices.length > 1) + m.extras.filter((e) => e.type !== "range").length);
+  const w = Math.min(cols > 1 ? 420 : 280, innerWidth - 16);
+  pop.style.width = `${w}px`;
   pop.style.left = `${Math.max(8, Math.min(chip.left, innerWidth - w - 8))}px`;
   const box = document.querySelector(".composer").getBoundingClientRect();
   pop.style.bottom = `${innerHeight - box.top + 8}px`;
@@ -364,47 +366,40 @@ function renderVoicePop() {
   pop.append(controls.length ? h("div", { class: "vp-foot" }, controls) : h("div", { class: "vp-empty" }, "This voice has no settings."));
 }
 
-/** A dropdown that matches the app (the native one can't be styled): the list opens inline below the button. */
-function pickEl(options, value, onchange) {
-  const cur = () => options.find((o) => o.v === value) || options[0];
-  const btn = h("button", { class: "pick", "aria-haspopup": "listbox", "aria-expanded": "false" });
-  const label = h("span", {}, cur().l);
-  btn.append(label); btn.insertAdjacentHTML("beforeend", CHEV);
-  const list = h("div", { class: "pick-list", role: "listbox", hidden: true });
+/** An always-open option list (a column): the current choice is highlighted, one tap changes it. */
+function listEl(label, options, value, onchange) {
+  const list = h("div", { class: "ol", role: "listbox", "aria-label": label });
   let lastGroup;
   for (const o of options) {
-    if (o.g && o.g !== lastGroup) list.append(h("div", { class: "pick-group" }, o.g));
+    if (o.g && o.g !== lastGroup) list.append(h("div", { class: "vp-group" }, o.g));
     lastGroup = o.g;
-    const row = h("button", { class: "pick-row", role: "option", "aria-selected": o.v === value }, o.l);
+    const row = h("button", { class: "vp-row", role: "option", "aria-selected": o.v === value }, h("span", {}, o.l));
+    row.insertAdjacentHTML("beforeend", '<svg class="icon ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>');
     row.onclick = () => {
-      value = o.v; label.textContent = o.l; onchange(o.v);
-      for (const r of list.querySelectorAll(".pick-row")) r.setAttribute("aria-selected", r === row);
-      list.hidden = true; btn.setAttribute("aria-expanded", "false");
+      for (const r of list.querySelectorAll(".vp-row")) r.setAttribute("aria-selected", r === row);
+      onchange(o.v);
     };
     list.append(row);
   }
-  btn.onclick = () => {
-    list.hidden = !list.hidden; btn.setAttribute("aria-expanded", !list.hidden);
-    if (!list.hidden) list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  };
-  return h("div", { class: "pick-wrap" }, btn, list);
+  requestAnimationFrame(() => list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }));
+  return h("div", { class: "col" }, h("div", { class: "set-label" }, h("span", {}, label)), list);
 }
 
 /** Speed plus the model's own options (language, quality…): shared by the chat-bar popup and Settings. */
 function modelControls(m) {
   const picks = [], sliders = [];
-  const field = (label, ctl) => h("div", { class: "sl" }, h("div", { class: "set-label" }, h("span", {}, label)), ctl);
   if (state.voices.length > 1) {
-    picks.push(field("Voice", pickEl(state.voices.map((v) => ({ v: v.id, l: v.name, g: new Set(state.voices.map((x) => x.group)).size > 1 ? v.group : null })), state.voice,
-      (id) => { state.voice = id; store.set(`voice.${m.id}`, id); updateChips(); })));
+    const grouped = new Set(state.voices.map((x) => x.group)).size > 1;
+    picks.push(listEl("Voice", state.voices.map((v) => ({ v: v.id, l: v.name, g: grouped ? v.group : null })), state.voice,
+      (id) => { state.voice = id; store.set(`voice.${m.id}`, id); updateChips(); }));
   }
   for (const ex of m.extras) {
     const cur = extraValue(m, ex);
     if (ex.type === "range") sliders.push(sliderBlock(ex.label, ex.min, ex.max, ex.step, cur, ex.fmt || String, ex.hint, ex.ends, (v) => store.set(`extra.${m.id}.${ex.id}`, v)));
-    else picks.push(field(ex.label, pickEl(ex.options, cur, (v) => { store.set(`extra.${m.id}.${ex.id}`, v); updateChips(); })));
+    else picks.push(listEl(ex.label, ex.options, cur, (v) => { store.set(`extra.${m.id}.${ex.id}`, v); updateChips(); }));
   }
   if (!m.noSpeed) sliders.unshift(sliderBlock("Speed", 0.5, 2, 0.05, state.speed, (v) => `${(+v).toFixed(2)}×`, null, null, (v) => { state.speed = v; store.set("speed", v); updateChips(); }));
-  return [...picks, ...sliders];
+  return [...(picks.length ? [h("div", { class: "cols n" + picks.length }, picks)] : []), ...sliders];
 }
 
 function speedPills(after) {
