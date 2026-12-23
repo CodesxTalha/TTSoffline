@@ -697,7 +697,10 @@ function renderVoiceChip() {
   const extra = [];
   if (!m.noSpeed && Math.abs(state.speed - 1) > 0.001) extra.push(`${+state.speed.toFixed(2)}×`);
   const lang = m.extras.find((e) => e.id === "lang");
-  if (lang) extra.push(String(extraValue(m, lang)).toUpperCase());
+  if (lang) {
+    const cur = extraValue(m, lang), o = lang.options?.find((x) => x.v === cur);
+    extra.push(o ? o.l.replace(/\s*\(.*\)$/, "") : String(cur).toUpperCase());
+  }
   chip.replaceChildren(h("span", { class: "nm" }, v ? v.name : "Voice"));
   if (extra.length) chip.append(h("span", { class: "x" }, `· ${extra.join(" · ")}`));
   chip.insertAdjacentHTML("beforeend", CHEV);
