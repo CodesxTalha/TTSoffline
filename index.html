@@ -548,7 +548,7 @@
     .side-foot { margin-top: auto; }
     .sidebar { position: fixed; z-index: 70; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform .24s ease; }
     .shell.side-open .sidebar { transform: none; }
-    .side-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,.45); opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+    .side-scrim { display: block; position: fixed; inset: 6px 0; /* leaves the very top/bottom edge to the drawer so iOS tints its bars with the drawer colour */ z-index: 65; background: rgba(0,0,0,.45); opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
     .shell.side-open .side-scrim { opacity: 1; visibility: visible; }
     #side-close { display: grid; }
     .thread { padding: 4px 14px 16px; }
