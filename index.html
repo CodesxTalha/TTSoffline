@@ -246,10 +246,10 @@
   .dlp-q > div { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; }
   .dlp-q button { color: var(--muted); font-size: 12px; padding: 2px 8px; border-radius: 10px; }
   .dlp-q button:hover { color: var(--danger); }
-  #voice-pop { width: min(340px, calc(100vw - 16px)); padding: 0; display: flex; flex-direction: column; overflow: hidden; transform-origin: bottom left; transform: translateY(6px) scale(.98); }
+  #voice-pop { width: min(300px, calc(100vw - 16px)); padding: 0; transform-origin: bottom left; transform: translateY(6px) scale(.98); }
   #voice-pop.open { transform: none; }
   #voice-pop { max-height: min(78dvh, 640px); }
-  .vp-list { overflow-y: auto; padding: 8px 8px 4px; min-height: 170px; flex: 0 1 auto; }
+  .vp-list { overflow-y: auto; padding: 8px 8px 4px; flex: 0 1 auto; }
   .vp-empty { padding: 18px 20px; font-size: 13px; color: var(--muted); }
   .vp-group { font-size: 11px; font-weight: 500; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; padding: 10px 12px 4px; }
   .vp-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; font-size: 14px; }
@@ -258,16 +258,17 @@
   .vp-row .ck { margin-left: auto; width: 16px; height: 16px; color: var(--accent); opacity: 0; }
   .vp-row[aria-selected="true"] .ck { opacity: 1; }
   .vp-sub { font-size: 12px; color: var(--muted); }
-  .vp-foot { padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; flex-shrink: 0; max-height: 52%; background: var(--surface-2); }
+  .vp-foot { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 18px; }
   .vp-list + .vp-foot { margin-top: 4px; }
   .vp-foot .pills button, .sl .pills button { background: var(--bg); }
   .vp-foot .pills button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-  .vp-foot .set-label { margin-bottom: 10px; }
+  .vp-foot .set-label, .sl .set-label { margin-bottom: 10px; }
   .pick-wrap { display: flex; flex-direction: column; gap: 4px; }
   .pick { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px 0 16px; border-radius: 22px; background: var(--bg); font-size: 14px; color: var(--text); text-align: left; }
   .pick .chev { width: 16px; height: 16px; color: var(--muted); transition: transform .2s; }
   .pick[aria-expanded="true"] .chev { transform: rotate(180deg); }
   .pick-list { max-height: 200px; overflow-y: auto; background: var(--bg); border-radius: 18px; padding: 6px; }
+  .pick-group { font-size: 11px; font-weight: 500; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; padding: 8px 12px 4px; }
   .pick-row { display: block; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; font-size: 13.5px; color: var(--text); }
   .pick-row:hover { background: var(--hover); }
   .pick-row[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
