@@ -588,7 +588,7 @@ function renderSettings() {
   const close = h("button", { class: "icon-btn set-x", "aria-label": "Close settings", title: "Close", onclick: () => setMenu(null) });
   close.innerHTML = ICONS.close;
   const content = { profile: profileSection, general: generalSection, voice: voiceSection, data: dataSection, about: aboutSection }[setTab]();
-  body.append(close, h("h2", {}, SET_TABS.find((t) => t[0] === setTab)[1]), ...content);
+  body.append(h("div", { class: "set-top" }, h("h2", {}, SET_TABS.find((t) => t[0] === setTab)[1]), close), ...content);
   sheet.replaceChildren(h("div", { class: "set-modal" }, nav, body));
 }
 
