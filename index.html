@@ -345,11 +345,14 @@
   .dock { flex-shrink: 0; padding: 0 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); }
   .dock-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 
-  .status-card { background: var(--surface); border-radius: 22px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; animation: rise .3s ease both; }
+  .status-card { background: var(--surface-2); border-radius: 20px; padding: 10px 12px; margin: 0 0 4px -10px; display: flex; flex-direction: column; gap: 8px; animation: rise .3s ease both; }
+  .status-card .logo { --s: 32px !important; border-radius: 10px; }
+  .status-card .btn { height: 34px; padding: 0 16px; font-size: 13.5px; }
+  .status-card .pstats { font-size: 12px; }
   .status-top { display: flex; align-items: center; gap: 12px; }
   .status-top .txt { flex: 1; min-width: 0; }
-  .status-top .h { font-weight: 500; font-size: 14.5px; }
-  .status-top .s { font-size: 12.5px; color: var(--muted); }
+  .status-top .h { font-weight: 500; font-size: 14px; }
+  .status-top .s { font-size: 12px; color: var(--muted); line-height: 1.35; }
   .btn { height: 38px; padding: 0 18px; border-radius: 19px; font-size: 14px; font-weight: 500; background: var(--accent); color: var(--accent-ink); white-space: nowrap; transition: filter .15s, transform .1s; }
   .btn:hover { filter: brightness(1.08); }
   .btn:active { transform: scale(.97); }
@@ -459,8 +462,8 @@
 
   <footer class="dock">
     <div class="dock-inner">
-      <div class="status-card" id="status-card" hidden></div>
       <div class="composer">
+        <div class="status-card" id="status-card" hidden></div>
         <textarea id="input" rows="1" maxlength="2000" placeholder="Type something to say…" aria-label="Text to speak"></textarea>
         <div class="composer-row">
           <button class="vchip" id="voice-chip" aria-haspopup="listbox" aria-expanded="false" title="Choose a voice"></button>
