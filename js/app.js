@@ -126,7 +126,7 @@ applyTheme();
 
 /* ───────────────────────── popovers ───────────────────────── */
 let openMenu = null;
-function setMenu(name) {
+function setMenu(name, anchor = null) {
   openMenu = name;
   const dlOpen = name === "dl", models = name === "models", settings = name === "settings", voiceOpen = name === "voice", storageOpen = name === "storage";
   $("model-menu").classList.toggle("open", models);
@@ -142,15 +142,26 @@ function setMenu(name) {
   $("scrim").hidden = !name;
   $("scrim").className = "scrim" + (settings || storageOpen ? " dim-mobile" : "");
   if (models) { openFamily = null; renderModelMenu(); }
-  if (settings) renderSettings();
+  if (settings) { renderSettings(); placeSettings(); }
   if (storageOpen) { renderStorage(); refreshStorage(); calcShell(); }
   if (voiceOpen) renderVoicePop();
   if (dlOpen) renderDlPop();
 }
+/** On desktop the settings open as a drop-up above the voice button in the chat bar (a bottom sheet on phones). */
+function placeSettings() {
+  const sheet = $("settings-sheet");
+  const up = !mobileNav.matches;
+  sheet.classList.toggle("up", up);
+  sheet.style.cssText = "";
+  if (!up) return;
+  const chip = $("voice-chip").getBoundingClientRect(), box = document.querySelector(".composer").getBoundingClientRect();
+  const w = Math.min(380, innerWidth - 16);
+  sheet.style.cssText = `top:auto;right:auto;left:${Math.max(8, Math.min(chip.left, innerWidth - w - 8))}px;bottom:${innerHeight - box.top + 8}px;max-height:${Math.max(220, box.top - 16)}px`;
+}
 $("storage-btn").onclick = () => setMenu(openMenu === "storage" ? null : "storage");
 $("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
 $("settings-btn").onclick = () => setMenu(openMenu === "settings" ? null : "settings");
-$("voice-chip").onclick = () => setMenu(state.voices.length > 1 ? (openMenu === "voice" ? null : "voice") : "settings");
+$("voice-chip").onclick = () => state.voices.length > 1 ? setMenu(openMenu === "voice" ? null : "voice") : setMenu(openMenu === "settings" ? null : "settings", "chip");
 $("scrim").onclick = () => setMenu(null);
 document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (openMenu) setMenu(null); else if (mobileNav.matches && $("shell").classList.contains("side-open")) setSide(false, { save: false }); });
 
