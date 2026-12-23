@@ -20,9 +20,12 @@
 <style>
   :root {
     --bg: #fbfaf8;
-    --surface: #f2f0eb;
-    --surface-2: #e8e5de;
-    --surface-3: #dedad1;
+    --surface: #f5f3ef;
+    --surface-2: #edeae4;
+    --surface-3: #e4e1da;
+    --pop-bg: #fefdfc;
+    --pop-list: #f5f3ef;
+    --composer: #fefdfc;
     --line: rgba(28, 27, 25, 0.11);
     --line-strong: rgba(28, 27, 25, 0.2);
     --pop-shadow: 0 1px 2px rgba(28, 27, 25, 0.06), 0 8px 22px -6px rgba(28, 27, 25, 0.16);
@@ -48,6 +51,9 @@
     --surface: #1e1c1a;
     --surface-2: #292724;
     --surface-3: #35322e;
+    --pop-bg: #292724;
+    --pop-list: #35322e;
+    --composer: #1e1c1a;
     --line: rgba(255, 255, 255, 0.11);
     --line-strong: rgba(255, 255, 255, 0.2);
     --pop-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px -6px rgba(0, 0, 0, 0.55);
@@ -261,7 +267,7 @@
   .dlp-q button:hover { color: var(--danger); }
   #voice-pop { width: min(300px, calc(100vw - 16px)); padding: 0; transform-origin: bottom left; transform: translateY(6px) scale(.98); }
   #voice-pop.open { transform: none; }
-  #voice-pop { background: var(--surface-2); box-shadow: var(--pop-shadow); }
+  #voice-pop { background: var(--pop-bg); box-shadow: var(--pop-shadow); }
   #voice-pop { max-height: min(78dvh, 640px); }
   .vp-list { overflow-y: auto; padding: 8px 8px 4px; flex: 0 1 auto; }
   .vp-empty { padding: 18px 20px; font-size: 13px; color: var(--muted); }
@@ -283,7 +289,7 @@
   .cols.n2, .cols.n3 { grid-template-columns: 1fr 1fr; }
   .cols.n3 > :last-child { grid-column: 1 / -1; }
   .col { min-width: 0; }
-  .ol { max-height: 210px; overflow-y: auto; background: var(--surface-3); border-radius: 16px; padding: 4px; }
+  .ol { max-height: 210px; overflow-y: auto; background: var(--pop-list); border-radius: 16px; padding: 4px; }
   .ol .vp-row { padding: 7px 10px; font-size: 13.5px; }
   .ol .vp-group { padding: 8px 10px 3px; }
   .pick-wrap { display: flex; flex-direction: column; gap: 4px; }
@@ -482,8 +488,8 @@
   .pfile { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .composer::before { content: ""; position: absolute; z-index: -1; left: -100vw; right: -100vw; top: 50%; bottom: -40px; background: var(--bg); }
-  .composer { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 28px; padding: 9px 9px 7px 19px; display: flex; flex-direction: column; gap: 4px; transition: box-shadow .15s, background .15s; }
-  .composer:focus-within {  background: var(--surface); }
+  .composer { position: relative; background: var(--composer); border: 1px solid var(--line); border-radius: 28px; padding: 9px 9px 7px 19px; display: flex; flex-direction: column; gap: 4px; transition: box-shadow .15s, background .15s; }
+  .composer:focus-within {  background: var(--composer); }
   .composer textarea {
     width: 100%; background: transparent; border: 0; outline: 0; resize: none; color: var(--text); font: inherit; font-size: 16px;
     line-height: 1.5; max-height: 200px; min-height: 28px; padding: 6px 0; overflow-y: auto;
