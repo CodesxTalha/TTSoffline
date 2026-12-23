@@ -25,7 +25,7 @@
     --surface-3: #e4e1da;
     --pop-bg: #fefdfc;
     --pop-list: #f5f3ef;
-    --composer: #fefdfc;
+    --composer: #f5f3ef;
     --line: rgba(28, 27, 25, 0.11);
     --line-strong: rgba(28, 27, 25, 0.2);
     --pop-shadow: 0 1px 2px rgba(28, 27, 25, 0.06), 0 8px 22px -6px rgba(28, 27, 25, 0.16);
@@ -457,7 +457,7 @@
 
   /* ── composer ── */
   /* the dock overlaps the bottom of the conversation by the corner radius, so text scrolls behind the rounded corners */
-  .dock { flex-shrink: 0; position: relative; z-index: 1; overflow: hidden; margin-top: -30px; padding: 0 16px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; }
+  .dock { flex-shrink: 0; position: relative; z-index: 1; overflow: hidden; margin-top: -38px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; }
   .dock-inner { pointer-events: auto; }
   .dock-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
 
@@ -488,7 +488,7 @@
   .pfile { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .composer::before { content: ""; position: absolute; z-index: -1; left: -100vw; right: -100vw; top: 50%; bottom: -40px; background: var(--bg); }
-  .composer { position: relative; background: var(--composer); border: 1px solid var(--line); border-radius: 28px; padding: 9px 9px 7px 19px; display: flex; flex-direction: column; gap: 4px; transition: box-shadow .15s, background .15s; }
+  .composer { position: relative; background: var(--composer); box-shadow: var(--pop-shadow); border-radius: 28px; padding: 10px 10px 8px 20px; display: flex; flex-direction: column; gap: 4px; transition: box-shadow .15s, background .15s; }
   .composer:focus-within {  background: var(--composer); }
   .composer textarea {
     width: 100%; background: transparent; border: 0; outline: 0; resize: none; color: var(--text); font: inherit; font-size: 16px;
@@ -582,7 +582,7 @@
     .shell.side-open .side-scrim { opacity: 1; visibility: visible; }
     #side-close { display: grid; }
     .thread { padding: 4px 14px 48px; }
-    .dock { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); }
+    .dock { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
     .fine .long { display: none; }
     #model-menu { left: 8px; width: calc(100vw - 16px); }
     #storage-sheet {
