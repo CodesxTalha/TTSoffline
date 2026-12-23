@@ -1086,33 +1086,55 @@ const KEEP_AUDIO = 8;
 const inner = () => $("thread-inner");
 function scrollDown() { const t = $("thread"); requestAnimationFrame(() => t.scrollTo({ top: t.scrollHeight })); }
 function setHero() {
-  const welcome = !model() && !state.items.size;
+  const welcome = !model() && !state.items.size && !store.get("skipWelcome", false);
+  document.body.classList.toggle("welcoming", welcome);
   $("hero").hidden = state.items.size > 0 || welcome;
   $("welcome").hidden = !welcome;
   if (welcome) renderWelcome();
 }
 
-/** First visit (no model on the device yet): offer one small, quick model to try, then the normal home screen takes over. */
-const STARTER = "kitten-nano";
+/** First visit (no model on the device yet): a short, self-scrolling shelf of models to pick from. The normal home screen takes over once one is ready. */
+const STARTERS = ["tiny-voca", "kitten-nano", "kokoro", "phonon", "kitten-mini"];
+let welcomeTimer = 0;
 function renderWelcome() {
-  const box = $("welcome"), m = getModel(STARTER);
+  const box = $("welcome");
   if (box.dataset.built) return paintWelcome();
   box.dataset.built = "1";
-  const logo = h("div", { id: "welcome-logo" });
-  const btn = h("button", { class: "btn", id: "starter-btn", onclick: () => enqueueDownload(STARTER) });
-  box.append(logo, h("h1", {}, "Welcome to Ecco"), h("h2", {}, "Let's get your first voice."),
-    h("p", {}, "Ecco reads text out loud, entirely on your device. Start with one small, quick voice to try it. You can add better ones later."),
-    h("div", { class: "starter" }, logoEl(m, 44),
-      h("div", { class: "txt" }, h("div", { class: "h" }, m.title, h("span", { class: "chip-tag" }, "Recommended")), h("div", { class: "s" }, `${fmtBytes(m.size)} · eight voices · starts instantly, works offline`)), btn),
-    h("button", { class: "welcome-more", onclick: () => setMenu("models") }, "Browse all models"));
+  const logo = h("div", {});
   logo.replaceChildren(brandEl(56));
+  const shelf = h("div", { class: "shelf", id: "shelf" });
+  for (const id of STARTERS) {
+    const m = getModel(id);
+    if (tooBig(m)) continue;
+    shelf.append(h("div", { class: "pick-card", "data-id": id },
+      h("div", { class: "pc-top" }, logoEl(m, 40), h("span", { class: "chip-tag" }, id === STARTERS[0] ? "Recommended" : m.tag || "")),
+      h("div", { class: "pc-name" }, m.title),
+      h("div", { class: "pc-desc" }, m.blurb),
+      h("div", { class: "pc-foot" }, h("span", { class: "pc-size" }, fmtBytes(m.size)), h("button", { class: "btn", onclick: () => enqueueDownload(id) }, "Download"))));
+  }
+  box.append(logo, h("h1", {}, "Welcome to Ecco"), h("h2", {}, "Pick a model."),
+    h("p", {}, "Ecco reads text out loud, entirely on your device. Download one voice to begin. You can add more later."),
+    shelf,
+    h("button", { class: "welcome-skip", onclick: () => { store.set("skipWelcome", true); setHero(); updateChips(); } }, "I'll do it myself"));
+  let hold = false;
+  for (const ev of ["pointerenter", "pointerdown", "focusin"]) shelf.addEventListener(ev, () => { hold = true; });
+  for (const ev of ["pointerleave", "focusout"]) shelf.addEventListener(ev, () => { hold = false; });
+  clearInterval(welcomeTimer);
+  welcomeTimer = setInterval(() => {
+    if (hold || $("welcome").hidden || dl.active) return;
+    const cards = [...shelf.children], step = cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : shelf.clientWidth;
+    const atEnd = shelf.scrollLeft + shelf.clientWidth >= shelf.scrollWidth - 4;
+    shelf.scrollTo({ left: atEnd ? 0 : shelf.scrollLeft + step, behavior: "smooth" });
+  }, 2500);
   paintWelcome();
 }
 function paintWelcome() {
-  const btn = $("starter-btn"); if (!btn) return;
-  const m = getModel(STARTER), active = dl.active === STARTER, queued = dl.queue.includes(STARTER);
-  btn.disabled = active || queued;
-  btn.textContent = active ? `Downloading ${Math.floor(dl.p.get(STARTER)?.pct || 0)}%` : queued ? "Queued" : `Download ${fmtBytes(m.size)}`;
+  for (const card of document.querySelectorAll(".pick-card")) {
+    const id = card.dataset.id, btn = card.querySelector(".btn");
+    const active = dl.active === id, queued = dl.queue.includes(id), busy = !!dl.active || dl.queue.length > 0;
+    btn.disabled = active || queued || (busy && !active);
+    btn.textContent = active ? `${Math.floor(dl.p.get(id)?.pct || 0)}%` : queued ? "Queued" : "Download";
+  }
 }
 
 function userBubble(text) { return h("div", { class: "msg-user" }, text); }
