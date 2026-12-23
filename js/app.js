@@ -389,7 +389,10 @@ function listEl(label, options, value, onchange) {
     };
     list.append(row);
   }
-  requestAnimationFrame(() => list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }));
+  requestAnimationFrame(() => {
+    const sel = list.querySelector('[aria-selected="true"]');
+    if (sel) list.scrollTop = Math.max(0, sel.offsetTop - list.clientHeight / 2 + sel.offsetHeight / 2);
+  });
   return h("div", { class: "col" }, h("div", { class: "set-label" }, h("span", {}, label)), list);
 }
 
@@ -1502,12 +1505,14 @@ async function warmOffline() {
   if (!navigator.onLine || !navigator.serviceWorker?.controller) return;
   if (!MODELS.some((m) => state.installed.get(m.id) && !["phonon", "tiny-voca"].includes(m.id))) return;
   const base = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
-  const files = ["ort.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", ...(IS_MOBILE ? [] : ["ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm"])];
+  // ort.min.js always loads the "jsep" runtime pair for its WebAssembly backend, on phones too.
+  const files = ["ort.min.js", "ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm"];
   for (const f of files) {
     try {
       if (await caches.match(base + f)) continue;
       const res = await fetch(base + f, { mode: "cors" });
-      await res.arrayBuffer();   // read it fully so the service worker finishes saving it
+      const rd = res.body.getReader();   // read it all (and drop it) so the service worker finishes saving it, without holding 30 MB in memory
+      while (!(await rd.read()).done);
     } catch { return; }
   }
 }
