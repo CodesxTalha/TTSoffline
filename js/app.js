@@ -1272,6 +1272,8 @@ function renderThread() {
   if (state.chatId) {
     for (const it of chatItems()) {
       const userEl = userBubble(it.text), aiEl = resultBubble(it);
+      // Saved messages appear as they are: no fade-in. Safari can leave a fade that starts while the page is still hidden stuck at invisible.
+      userEl.style.animation = aiEl.style.animation = "none";
       inner().append(userEl, aiEl);
       state.items.set(it.id, { userEl, aiEl });
     }
