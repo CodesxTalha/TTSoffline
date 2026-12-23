@@ -1092,10 +1092,26 @@ const KEEP_AUDIO = 8;
 
 /* ───────────────────────── thread rendering ───────────────────────── */
 const inner = () => $("thread-inner");
+/* Phones: the app is a fixed screen; a tall invisible page scrolls underneath so Safari can collapse its toolbar,
+   and that scroll is copied onto the conversation pane. */
+const proxyOn = matchMedia("(max-width: 720px) and (pointer: coarse)").matches || location.search.includes("pxy");
+function updateProxy() {
+  if (!proxyOn) return;
+  const t = $("thread");
+  $("scroll-proxy").style.height = `${Math.max(0, t.scrollHeight - t.clientHeight) + document.documentElement.clientHeight}px`;
+  t.scrollTop = scrollY;
+}
+if (proxyOn) {
+  document.documentElement.classList.add("proxy-scroll");
+  document.body.append($("scroll-proxy"));   // must sit outside the fixed app so it gives the page its height
+  addEventListener("scroll", () => { $("thread").scrollTop = scrollY; }, { passive: true });
+  addEventListener("resize", updateProxy);
+  new ResizeObserver(updateProxy).observe($("thread-inner"));
+  updateProxy();
+}
 function scrollDown() {
-  // On phones the whole page scrolls (so Safari can shrink its toolbar); on desktop the conversation pane does.
   requestAnimationFrame(() => {
-    if (mobileNav.matches) scrollTo({ top: document.documentElement.scrollHeight });
+    if (proxyOn) { updateProxy(); scrollTo({ top: 1e9 }); }
     else { const t = $("thread"); t.scrollTo({ top: t.scrollHeight }); }
   });
 }
@@ -1265,7 +1281,7 @@ function renderThread() {
   }
   setHero();
   $("thread").scrollTop = 0;
-  if (mobileNav.matches) scrollTo({ top: 0 });
+  if (proxyOn) { updateProxy(); scrollTo({ top: 0 }); }
   if (state.items.size) scrollDown();
 }
 

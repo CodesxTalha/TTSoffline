@@ -569,18 +569,18 @@
   .btn.danger.confirm { background: var(--danger); color: var(--bg); }
   .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; transform: none; }
 
+  /* Phones (JS adds html.proxy-scroll): the app stays a fixed screen, while an invisible tall page scrolls underneath.
+     Safari collapses its toolbar for page scrolling, and the script copies that scroll onto the conversation. */
+  html.proxy-scroll body { height: auto; overflow-x: hidden; overflow-y: auto; }
+  html.proxy-scroll .shell { position: fixed; inset: 0; height: auto; }
+  html.proxy-scroll .app { height: auto; align-self: stretch; }
+  html.proxy-scroll .thread { overflow: hidden; scroll-behavior: auto; }
+  html.proxy-scroll #scroll-proxy { width: 1px; pointer-events: none; }
+  .menu, .set-body, .chat-list, .ol, .pick-list { overscroll-behavior: contain; }
+
   /* ── mobile ── */
   @media (max-width: 720px) {
     .shell, .shell.side-open { --side-w: 0px; }
-    /* The page itself scrolls (not an inner box), so iPhone Safari can collapse its toolbar like on other sites. */
-    html, body { height: auto; }
-    body { overflow: visible; }
-    .shell { display: block; height: auto; }
-    html { background: var(--bg); }
-    .app { height: auto; min-height: 100lvh; background: var(--bg); }   /* lvh: stays the same while the toolbar moves, so nothing re-flows mid-scroll */
-    .topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); }
-    .thread { overflow: visible; flex: 1 0 auto; }
-    .dock { position: sticky; bottom: 0; }
     #side-btn { display: grid; width: 46px; height: 46px; }
     .rail-logo { pointer-events: none; }
     .side-foot { margin-top: auto; }
@@ -695,6 +695,7 @@
   <div class="menu" id="voice-pop" role="listbox" aria-label="Voice"></div>
   <div class="menu" id="dl-pop" role="dialog" aria-label="Download progress"></div>
   <div class="menu" id="storage-sheet" role="dialog" aria-label="Storage"></div>
+  <div id="scroll-proxy" aria-hidden="true"></div>
   <div class="toast" id="toast" role="status"></div>
 </div>
 </div>
