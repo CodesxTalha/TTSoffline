@@ -3,8 +3,11 @@
  * Offline -> serve the last saved copy, so the page and its scripts still open.
  * Model weights live in their own cache (voice-studio-v2) and are never touched here. */
 const SHELL = "vs-shell";
+// Replaced with the commit id at deploy time, so every deploy installs a new service worker, which
+// downloads all the app files again (below). Offline then always has the matching set, never a stale engine script.
+const BUILD = "__BUILD__";
 const CORE = ["./", "index.html", "js/app.js", "js/engines.js", "js/inflect-frontend.js",
-  "js/workers/ort-worker.js", "js/workers/supertonic-worker.js", "js/workers/tinyvoca-worker.js", "js/workers/inflect-worker.js",
+  "js/workers/ort-worker.js", "js/workers/supertonic-worker.js", "js/workers/tinyvoca-worker.js", "js/workers/tinyvoca-worker.js?lite=1", "js/workers/inflect-worker.js",
   "manifest.webmanifest", "assets/brand/icon.svg", "assets/brand/icon-192.png", "assets/brand/apple-touch-icon.png", "assets/logos/kitten.webp", "assets/logos/kokoro.webp", "assets/logos/gradium.webp", "assets/logos/supertone.webp",
   "assets/logos/tiny-voca.svg", "assets/logos/inflect.svg"];
 const CDN = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
@@ -56,12 +59,15 @@ self.addEventListener("fetch", (e) => {
     const cache = await caches.open(SHELL);
     const key = req.mode === "navigate" ? new Request("index.html") : req;
     // Always ask the network (and store the fresh copy); only if it is slow or down do we answer from the saved one.
+    let saved = Promise.resolve();
     const net = fetch(req, same ? { cache: "no-cache" } : undefined).then((res) => {
-      if (!paused && res && (res.ok || res.type === "opaque")) cache.put(key, res.clone());
+      if (!paused && res && (res.ok || res.type === "opaque")) saved = cache.put(key, res.clone()).catch(() => {});
       return res;
     });
     net.catch(() => {});
-    const hit = (await cache.match(key, { ignoreSearch: true })) || (req.mode === "navigate" && (await cache.match("index.html")));
+    // Keep the service worker alive until the fresh copy is saved, even when we answered from the old one.
+    e.waitUntil(net.then(() => saved, () => {}));
+    const hit = (await cache.match(key)) || (await cache.match(key, { ignoreSearch: true })) || (req.mode === "navigate" && (await cache.match("index.html")));
     if (!hit) return net;
     try { return await Promise.race([net, timeout(3000)]); } catch { return hit; }
   })());

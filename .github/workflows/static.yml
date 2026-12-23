@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Stamp the service worker with this commit
+        run: sed -i "s/__BUILD__/${GITHUB_SHA::12}/" sw.js
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
