@@ -35,10 +35,11 @@ function h(tag, props = {}, ...kids) {
 const ICONS = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.1v13.8a1 1 0 001.5.86l11-6.9a1 1 0 000-1.72l-11-6.9A1 1 0 008 5.1z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.8" height="14" rx="1.6"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.6"/></svg>',
-  download: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
-  redo: '<svg class="icon" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>',
-  trash: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>',
-  copy: '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
+  download: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 20h14"/></svg>',
+  redo: '<svg class="icon" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.5-5.8"/><path d="M20 4v5h-5"/></svg>',
+  trash: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/><path d="M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12"/><path d="M10 11v6M14 11v6"/></svg>',
+  copy: '<svg class="icon" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V7a3 3 0 013-3h8"/></svg>',
+  edit: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 00-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
 };
 
 let toastTimer;
@@ -338,7 +339,7 @@ function renderModelMenu() {
         h("span", { class: "t" }, fam.title, h("span", { class: "chip-tag" }, activeKid ? `${activeKid.title.replace(/^Kitten TTS /, "")} selected` : fam.tag)),
         h("span", { class: "d" }, fam.blurb),
         h("span", { class: "m" }, `${lo.params}–${hi.params} params · ${fmtBytes(lo.size)}–${fmtBytes(hi.size)} · ${m.by}`)),
-      h("span", { class: "family-chev", html: '<svg class="icon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>' }));
+      h("span", { class: "family-chev", html: '<svg class="icon" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></svg>' }));
     menu.append(head, list);
   }
 }
@@ -523,7 +524,7 @@ function renderStorage() {
     const head = h("button", { class: "st-sec", "aria-expanded": open, onclick: () => { open ? stOpen.delete(key) : stOpen.add(key); renderStorage(); } },
       h("span", { class: "dotc", style: `background:${color}` }), h("span", { class: "lbl" }, label),
       h("span", { class: "v" }, count == null ? fmtBytes(bytes) : `${count} · ${fmtBytes(bytes)}`));
-    head.insertAdjacentHTML("beforeend", '<svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>');
+    head.insertAdjacentHTML("beforeend", '<svg class="icon chev" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></svg>');
     sheet.append(head);
     if (open) sheet.append(h("div", { class: "st-list" }, bodyFn()));
   };
@@ -550,7 +551,7 @@ async function deleteShell() {
 }
 try { navigator.storage?.persist?.(); } catch { /* ignore */ }
 
-const CHEV = '<svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+const CHEV = '<svg class="icon chev" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></svg>';
 
 /** The chat-bar voice selector reflects what's going on: loading, ready, generating, current voice and tweaks. */
 function renderVoiceChip() {
@@ -1051,10 +1052,35 @@ function renderSidebar() {
     const del = h("button", { class: "del", title: "Delete chat", "aria-label": `Delete chat: ${c.title}` });
     del.innerHTML = ICONS.trash;
     del.onclick = (e) => { e.stopPropagation(); confirmTap(del, "Delete?", () => deleteChat(c.id)); };
-    list.append(h("div", { class: "chat-row" + (c.id === state.chatId ? " active" : ""), role: "button", tabindex: "0", "aria-current": c.id === state.chatId ? "true" : null,
-      onclick: () => openChat(c.id), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openChat(c.id); } } },
-      h("span", { class: "t" }, c.title), del));
+    const ren = h("button", { class: "ren", title: "Rename chat", "aria-label": `Rename chat: ${c.title}` });
+    ren.innerHTML = ICONS.edit;
+    ren.onclick = (e) => { e.stopPropagation(); renameChat(c.id, row); };
+    const row = h("div", { class: "chat-row" + (c.id === state.chatId ? " active" : ""), role: "button", tabindex: "0", "aria-current": c.id === state.chatId ? "true" : null,
+      onclick: () => openChat(c.id), ondblclick: () => renameChat(c.id, row),
+      onkeydown: (e) => { if (e.target !== row) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openChat(c.id); } else if (e.key === "F2") renameChat(c.id, row); } },
+      h("span", { class: "t" }, c.title), ren, del);
+    list.append(row);
   }
+}
+
+/** Rename in place: Enter or clicking away saves, Escape cancels. */
+function renameChat(id, row) {
+  const c = state.chats.find((x) => x.id === id);
+  if (!c || row.querySelector(".chat-edit")) return;
+  const field = h("input", { class: "chat-edit", type: "text", maxlength: "60", value: c.title, "aria-label": "Chat name" });
+  let done = false;
+  const finish = (save) => {
+    if (done) return; done = true;
+    const name = field.value.trim();
+    if (save && name && name !== c.title) { c.title = name; chatPut(c); }
+    renderSidebar();
+  };
+  field.onclick = (e) => e.stopPropagation();
+  field.ondblclick = (e) => e.stopPropagation();
+  field.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") finish(true); else if (e.key === "Escape") finish(false); };
+  field.onblur = () => finish(true);
+  row.querySelector(".t").replaceWith(field);
+  field.focus(); field.select();
 }
 
 function openChat(id) {
