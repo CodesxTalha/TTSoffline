@@ -288,6 +288,12 @@
   .about a:hover { text-decoration: underline; }
 
   /* ── thread ── */
+  /* Slim, quiet scrollbars everywhere: no arrows, no track, rounded thumb */
+  * { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 4px; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
   .thread { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding: 8px 16px 24px; }
   .thread-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; min-height: 100%; }
 
