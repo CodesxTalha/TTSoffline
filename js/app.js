@@ -1092,7 +1092,13 @@ const KEEP_AUDIO = 8;
 
 /* ───────────────────────── thread rendering ───────────────────────── */
 const inner = () => $("thread-inner");
-function scrollDown() { const t = $("thread"); requestAnimationFrame(() => t.scrollTo({ top: t.scrollHeight })); }
+function scrollDown() {
+  // On phones the whole page scrolls (so Safari can shrink its toolbar); on desktop the conversation pane does.
+  requestAnimationFrame(() => {
+    if (mobileNav.matches) scrollTo({ top: document.documentElement.scrollHeight });
+    else { const t = $("thread"); t.scrollTo({ top: t.scrollHeight }); }
+  });
+}
 let welcomeSkipped = false;
 function setHero() {
   const welcome = !model() && !state.items.size && !welcomeSkipped;   // not remembered: a reload with no model shows the shelf again
@@ -1259,6 +1265,7 @@ function renderThread() {
   }
   setHero();
   $("thread").scrollTop = 0;
+  if (mobileNav.matches) scrollTo({ top: 0 });
   if (state.items.size) scrollDown();
 }
 

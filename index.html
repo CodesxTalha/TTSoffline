@@ -572,6 +572,14 @@
   /* ── mobile ── */
   @media (max-width: 720px) {
     .shell, .shell.side-open { --side-w: 0px; }
+    /* The page itself scrolls (not an inner box), so iPhone Safari can collapse its toolbar like on other sites. */
+    html, body { height: auto; }
+    body { overflow: visible; }
+    .shell { display: block; height: auto; }
+    .app { height: auto; min-height: 100dvh; }
+    .topbar { position: sticky; top: 0; z-index: 20; background: var(--bg); }
+    .thread { overflow: visible; flex: 1 0 auto; }
+    .dock { position: sticky; bottom: 0; }
     #side-btn { display: grid; width: 46px; height: 46px; }
     .rail-logo { pointer-events: none; }
     .side-foot { margin-top: auto; }
