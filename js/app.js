@@ -739,7 +739,6 @@ function updateChips() {
 
   $("hero-logo").replaceChildren(brandEl(56));
   $("side-logo").replaceChildren(brandEl(26));
-  $("side-btn").replaceChildren(brandEl(30));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
   $("input").placeholder = !m ? "Download a model to start" : state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Type something to say…" : state.status.kind === "loading" ? "Type something to say…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
 }

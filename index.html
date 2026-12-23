@@ -579,7 +579,8 @@
   /* ── mobile ── */
   @media (max-width: 720px) {
     .shell, .shell.side-open { --side-w: 0px; }
-    #side-btn { display: grid; width: 46px; height: 46px; }
+    #side-btn { display: grid; width: 48px; height: 48px; }
+    #side-btn .icon { width: 28px; height: 28px; stroke-width: 2.4; }
     .rail-logo { pointer-events: none; }
     .side-foot { margin-top: auto; }
     /* same colour as the page so the browser's own top/bottom bars blend with the drawer */
@@ -636,7 +637,7 @@
 <div class="app">
 
   <header class="topbar">
-    <button class="icon-btn" id="side-btn" aria-label="Menu" aria-expanded="false" title="Chats"><svg class="icon" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M9.5 4.5v15"/></svg></button>
+    <button class="icon-btn" id="side-btn" aria-label="Menu" aria-expanded="false" title="Chats"><svg class="icon" viewBox="0 0 24 24"><path d="M4.5 9h15M4.5 15h15"/></svg></button>
     <button class="model-pill" id="model-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-menu" title="Choose a model">
       <span class="pp-stack">
         <span class="pp-sub"><span id="pill-name">Kitten Nano</span><svg class="icon chev" viewBox="0 0 24 24"><path d="M6.5 9.5L12 15l5.5-5.5"/></svg></span>
