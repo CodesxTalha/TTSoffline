@@ -45,6 +45,7 @@ const ICONS = {
   data: '<svg class="icon" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg>',
   info: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></svg>',
   close: '<svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  more: '<svg class="icon" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg>',
   edit: '<svg class="icon" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.8 2.8 0 00-4-4L4 16z"/><path d="M14 6l4 4"/></svg>',
 };
 
@@ -732,6 +733,7 @@ function updateChips() {
 
   $("hero-logo").replaceChildren(brandEl(56));
   $("side-logo").replaceChildren(brandEl(26));
+  $("side-btn").replaceChildren(brandEl(30));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
   $("input").placeholder = !m ? "Download a model to start" : state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Type something to say…" : state.status.kind === "loading" ? "Type something to say…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
 }
@@ -1251,18 +1253,43 @@ function renderSidebar() {
   const chats = [...state.chats].sort((a, b) => b.updated - a.updated);
   if (!chats.length) { list.append(h("div", { class: "chat-empty" }, "Your chats will show up here. Each one keeps its own clips.")); return; }
   for (const c of chats) {
-    const del = h("button", { class: "del", title: "Delete chat", "aria-label": `Delete chat: ${c.title}` });
-    del.innerHTML = ICONS.trash;
-    del.onclick = (e) => { e.stopPropagation(); confirmTap(del, "Delete?", () => deleteChat(c.id)); };
-    const ren = h("button", { class: "ren", title: "Rename chat", "aria-label": `Rename chat: ${c.title}` });
-    ren.innerHTML = ICONS.edit;
-    ren.onclick = (e) => { e.stopPropagation(); renameChat(c.id, row); };
+    const more = h("button", { class: "more", title: "Chat options", "aria-label": `Options for ${c.title}`, "aria-haspopup": "menu" });
+    more.innerHTML = ICONS.more;
+    more.onclick = (e) => { e.stopPropagation(); chatMenu(c, row, more); };
     const row = h("div", { class: "chat-row" + (c.id === state.chatId ? " active" : ""), role: "button", tabindex: "0", "aria-current": c.id === state.chatId ? "true" : null,
-      onclick: () => openChat(c.id), ondblclick: () => renameChat(c.id, row),
-      onkeydown: (e) => { if (e.target !== row) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openChat(c.id); } else if (e.key === "F2") renameChat(c.id, row); } },
-      h("span", { class: "t" }, c.title), ren, del);
+      onclick: () => { if (Date.now() - held < 700) return; openChat(c.id); }, ondblclick: () => renameChat(c.id, row),
+      oncontextmenu: (e) => { e.preventDefault(); chatMenu(c, row, row, e); },
+      onkeydown: (e) => { if (e.target !== row) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openChat(c.id); } else if (e.key === "F2") renameChat(c.id, row); else if (e.key === "ContextMenu") { e.preventDefault(); chatMenu(c, row, more); } } },
+      h("span", { class: "t" }, c.title), more);
+    // Press and hold (touch) opens the same options menu as right-click.
+    let timer = 0, sx = 0, sy = 0;
+    const cancel = () => { clearTimeout(timer); timer = 0; };
+    row.addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; cancel(); timer = setTimeout(() => { held = Date.now(); navigator.vibrate?.(8); chatMenu(c, row, row, t); }, 450); }, { passive: true });
+    row.addEventListener("touchmove", (e) => { const t = e.touches[0]; if (Math.hypot(t.clientX - sx, t.clientY - sy) > 8) cancel(); }, { passive: true });
+    row.addEventListener("touchend", cancel); row.addEventListener("touchcancel", cancel);
     list.append(row);
   }
+}
+
+let held = 0;
+/** Small options menu for a chat (Rename, Delete), opened by press-and-hold, right-click or the ⋯ button. */
+function chatMenu(c, row, anchor, pt) {
+  document.querySelector(".chat-menu")?.remove();
+  const menu = h("div", { class: "chat-menu", role: "menu" });
+  const close = () => { menu.remove(); document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc, true); };
+  const away = (e) => { if (!menu.contains(e.target)) close(); };
+  const esc = (e) => { if (e.key === "Escape") close(); };
+  const ren = h("button", { role: "menuitem", onclick: () => { close(); renameChat(c.id, row); } }); ren.innerHTML = ICONS.edit; ren.append(h("span", {}, "Rename"));
+  const del = h("button", { role: "menuitem", class: "danger" }); del.innerHTML = ICONS.trash; del.append(h("span", {}, "Delete"));
+  del.onclick = () => confirmTap(del, "Tap again to delete", async () => { close(); await deleteChat(c.id); });
+  menu.append(ren, del);
+  document.body.append(menu);
+  const r = anchor.getBoundingClientRect(), w = menu.offsetWidth, hgt = menu.offsetHeight;
+  const x = pt ? pt.clientX : r.right - w, y = pt ? pt.clientY + 6 : r.bottom + 4;
+  menu.style.left = `${Math.max(8, Math.min(x, innerWidth - w - 8))}px`;
+  menu.style.top = `${Math.max(8, Math.min(y, innerHeight - hgt - 8))}px`;
+  setTimeout(() => { document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", esc, true); }, 0);
+  ren.focus();
 }
 
 /** Rename in place: Enter or clicking away saves, Escape cancels. */
