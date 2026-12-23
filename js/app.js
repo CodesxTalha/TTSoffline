@@ -1469,7 +1469,9 @@ async function boot() {
     }
   }
   const first = state.installed.get(saved) ? saved : MODELS.find((m) => state.installed.get(m.id))?.id || null;
-  if (first) await selectModel(first, { initial: true });
+  // Start the model in the background: showing the saved conversation must never wait for (or fail with) the engine.
+  let starting = null;
+  if (first) starting = selectModel(first, { initial: true }).catch((err) => console.error("Model start failed:", err));
   else { state.modelId = null; setStatus({ kind: "nomodel" }); }
 
   const hist = (await dbAll()).sort((a, b) => a.timestamp - b.timestamp);
@@ -1491,6 +1493,23 @@ async function boot() {
   autosize();
   refreshStorage();
   document.body.classList.add("ready");
+  await starting;
+  setTimeout(warmOffline, 6000);
+}
+
+/** Make sure the speech runtime (ONNX Runtime from the CDN) is saved on this device, so installed models also start with no connection. */
+async function warmOffline() {
+  if (!navigator.onLine || !navigator.serviceWorker?.controller) return;
+  if (!MODELS.some((m) => state.installed.get(m.id) && !["phonon", "tiny-voca"].includes(m.id))) return;
+  const base = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+  const files = ["ort.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm", ...(IS_MOBILE ? [] : ["ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm"])];
+  for (const f of files) {
+    try {
+      if (await caches.match(base + f)) continue;
+      const res = await fetch(base + f, { mode: "cors" });
+      await res.arrayBuffer();   // read it fully so the service worker finishes saving it
+    } catch { return; }
+  }
 }
 
 setTimeout(() => document.body.classList.add("ready"), 4000);   // never leave the page blank if boot stalls
