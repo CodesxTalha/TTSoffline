@@ -109,7 +109,10 @@
     display: flex; align-items: center; height: 44px; padding: 0 16px 0 18px; border-radius: 22px;
     transition: background .15s; max-width: calc(100vw - 170px); text-align: left;
   }
-  body:not(.ready) .shell { visibility: hidden; }   /* no flash of the chat screen before we know whether to show the welcome */
+  /* No flash of the chat screen before we know whether to show the welcome. Hidden with opacity, not visibility, and no
+     fade-in may start until the page is shown: Safari leaves a fade that starts under visibility:hidden stuck near invisible. */
+  body:not(.ready) .shell { opacity: 0; pointer-events: none; }
+  body:not(.ready) .hero, body:not(.ready) .msg-user, body:not(.ready) .msg-ai, body:not(.ready) .status-card { animation: none; }
   .shell { display: flex; height: 100dvh; --side-w: 68px; }
   .shell.side-open { --side-w: 280px; }
   .shell > .app { flex: 1; min-width: 0; }
