@@ -35,6 +35,18 @@ self.addEventListener("fetch", (e) => {
   const same = url.origin === location.origin;
   if (!same && !CDN.includes(url.hostname)) return; // model downloads etc. go straight to the network
   if (req.mode === "navigate") paused = false;
+  if (!same) {
+    // Runtime files from the CDN (ONNX Runtime, Pyodide, fonts…) live at versioned URLs that never change: answer from the saved copy at once, no network race.
+    e.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      const hit = await cache.match(req, { ignoreVary: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (!paused && res && (res.ok || res.type === "opaque")) cache.put(req, res.clone());
+      return res;
+    })());
+    return;
+  }
   e.respondWith((async () => {
     const cache = await caches.open(SHELL);
     const key = req.mode === "navigate" ? new Request("index.html") : req;

@@ -865,6 +865,14 @@ async function selectModel(id, { initial = false } = {}) {
   const installed = await eng.isInstalled();
   if (state.modelId !== id) return;
   state.installed.set(id, installed);
+  if (installed) {   // show last time's voices at once, while the engine is still starting
+    const cached = store.get(`voicelist.${id}`, null);
+    if (Array.isArray(cached) && cached.length) {
+      state.voices = cached;
+      const sv = store.get(`voice.${id}`, null);
+      state.voice = cached.find((v) => v.id === sv)?.id || cached.find((v) => v.id === m.defaults.voice)?.id || cached[0].id;
+    }
+  }
   updateChips();
   if (installed && initial && state.holdAutoload === id) setStatus({ kind: "paused" });
   else if (installed) await loadCurrent();
@@ -885,6 +893,7 @@ async function loadCurrent() {
     const saved = store.get(`voice.${id}`, null);
     state.voice = state.voices.find((v) => v.id === saved)?.id || state.voices.find((v) => v.id === m.defaults.voice)?.id || state.voices[0]?.id || null;
     state.installed.set(id, true);
+    store.set(`voicelist.${id}`, state.voices);
     inflight.clear();
     store.set(`crashes.${id}`, 0);
     setStatus({ kind: "ready" });
