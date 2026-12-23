@@ -1005,7 +1005,7 @@ function pruneOld() {
 const mobileNav = matchMedia("(max-width: 720px)");
 function setSide(open, { save = true } = {}) {
   $("shell").classList.toggle("side-open", open);
-  $("sidebar").inert = !open;
+  $("sidebar").inert = mobileNav.matches && !open;   // on desktop the collapsed rail stays usable
   $("side-btn").setAttribute("aria-expanded", open);
   if (save && !mobileNav.matches) store.set("side", open);
 }
@@ -1018,7 +1018,10 @@ const initSide = () => {
 };
 mobileNav.addEventListener("change", initSide);
 $("side-btn").onclick = () => setSide(!$("shell").classList.contains("side-open"));
-$("side-close").onclick = () => setSide(false, { save: false });
+$("side-close").onclick = () => setSide(false);
+$("rail-logo").onclick = () => setSide(true);
+$("rail-chats").onclick = () => setSide(true);
+$("side-settings").onclick = () => { closeSideOnPhone(); setMenu("settings"); };
 $("side-scrim").onclick = () => setSide(false, { save: false });
 
 const chatItems = () => state.history.filter((i) => i.chatId === state.chatId).sort((a, b) => a.timestamp - b.timestamp);

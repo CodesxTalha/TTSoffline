@@ -92,19 +92,23 @@
     display: flex; align-items: center; height: 44px; padding: 0 16px 0 18px; border-radius: 22px;
     transition: background .15s; max-width: calc(100vw - 170px); text-align: left;
   }
-  .shell { display: flex; height: 100dvh; --side-w: 0px; }
+  .shell { display: flex; height: 100dvh; --side-w: 68px; }
   .shell.side-open { --side-w: 280px; }
   .shell > .app { flex: 1; min-width: 0; }
   .sidebar {
     width: 280px; flex-shrink: 0; background: var(--surface); display: flex; flex-direction: column; overflow: hidden;
-    padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); margin-left: -280px; transition: margin-left .22s ease;
+    padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); white-space: nowrap;
   }
-  .shell.side-open .sidebar { margin-left: 0; }
-  .side-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 8px; }
-  .side-brand { display: flex; align-items: center; gap: 10px; }
-  .side-name { font-weight: 600; font-size: 19px; letter-spacing: -.02em; }
-  #side-close { display: none; }
-  .new-chat { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--surface-3); font-weight: 500; font-size: 14.5px; margin: 14px 0 18px; transition: filter .15s; }
+  .side-head { display: flex; align-items: center; gap: 4px; height: 44px; flex-shrink: 0; }
+  .rail-logo { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; flex-shrink: 0; color: var(--muted); }
+  .rail-logo .tg { display: none; width: 22px; height: 22px; }
+  .side-name { flex: 1; font-weight: 600; font-size: 19px; letter-spacing: -.02em; }
+  .rail-only { display: none !important; }
+  .side-item { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14.5px; color: var(--text); transition: background .15s; width: 100%; flex-shrink: 0; }
+  .side-item:hover { background: var(--hover); }
+  .side-item .icon { color: var(--muted); }
+  .side-foot { margin-top: 8px; }
+  .new-chat { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; flex-shrink: 0; border-radius: 22px; background: var(--surface-3); font-weight: 500; font-size: 14.5px; margin: 14px 0 18px; transition: filter .15s; }
   .new-chat:hover { filter: brightness(1.1); }
   .side-label { font-size: 12px; font-weight: 500; color: var(--muted); padding: 0 12px 6px; letter-spacing: .02em; }
   .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -4px; padding: 0 4px; }
@@ -120,6 +124,24 @@
   .chat-row .del.confirm { opacity: 1; background: var(--danger); color: var(--bg); padding: 0 12px; font-size: 12.5px; font-weight: 500; }
   .chat-empty { padding: 8px 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
   .side-scrim { display: none; }
+  #side-btn { display: none; }
+  @media (min-width: 721px) {
+    .sidebar { width: 68px; transition: width .22s ease; }
+    .shell.side-open .sidebar { width: 280px; }
+    .shell:not(.side-open) .side-name, .shell:not(.side-open) #side-close, .shell:not(.side-open) .side-label,
+    .shell:not(.side-open) .chat-list, .shell:not(.side-open) .new-chat span, .shell:not(.side-open) .side-foot .lbl { display: none; }
+    .shell:not(.side-open) .rail-only { display: flex !important; }
+    .shell:not(.side-open) .new-chat, .shell:not(.side-open) .side-item { width: 44px; padding: 0; justify-content: center; margin-left: 0; }
+    .shell:not(.side-open) .new-chat { background: transparent; margin: 10px 0 4px; }
+    .shell:not(.side-open) .new-chat:hover { background: var(--hover); filter: none; }
+    .shell:not(.side-open) .side-foot { margin-top: auto; }
+    .shell:not(.side-open) .sidebar { align-items: center; }
+    .shell:not(.side-open) .rail-logo:hover, .shell:not(.side-open) .rail-logo:focus-visible { background: var(--hover); color: var(--text); }
+    .shell:not(.side-open) .rail-logo:hover .lg, .shell:not(.side-open) .rail-logo:focus-visible .lg { display: none; }
+    .shell:not(.side-open) .rail-logo:hover .tg, .shell:not(.side-open) .rail-logo:focus-visible .tg { display: block; }
+    .shell.side-open .rail-logo { pointer-events: none; }
+    .shell.side-open .side-foot { margin-top: auto; }
+  }
   .model-pill .pp-stack { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; line-height: 1.15; }
   .model-pill .pp-sub { display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 17px; letter-spacing: -.01em; color: var(--text); min-width: 0; }
   .model-pill .pp-sub #pill-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -446,9 +468,12 @@
 
   /* ── mobile ── */
   @media (max-width: 720px) {
-    .sidebar { position: fixed; z-index: 70; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); margin-left: 0; transform: translateX(-100%); transition: transform .24s ease; }
+    .shell, .shell.side-open { --side-w: 0px; }
+    #side-btn { display: grid; }
+    .rail-logo { pointer-events: none; }
+    .side-foot { margin-top: auto; }
+    .sidebar { position: fixed; z-index: 70; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform .24s ease; }
     .shell.side-open .sidebar { transform: none; }
-    .shell.side-open { --side-w: 0px; }
     .side-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,.45); opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
     .shell.side-open .side-scrim { opacity: 1; visibility: visible; }
     #side-close { display: grid; }
@@ -470,14 +495,17 @@
 </head>
 <body>
 <div class="shell" id="shell">
-<aside class="sidebar" id="sidebar" aria-label="Chats" inert>
+<aside class="sidebar" id="sidebar" aria-label="Chats">
   <div class="side-head">
-    <span class="side-brand"><span id="side-logo" aria-hidden="true"></span><span class="side-name">Ecco</span></span>
-    <button class="icon-btn" id="side-close" aria-label="Close menu" title="Close menu"><svg class="icon" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="rail-logo" id="rail-logo" aria-label="Open sidebar" title="Open sidebar"><span id="side-logo" class="lg" aria-hidden="true"></span><svg class="icon tg" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M9.5 4.5v15"/></svg></button>
+    <span class="side-name">Ecco</span>
+    <button class="icon-btn" id="side-close" aria-label="Close sidebar" title="Close sidebar"><svg class="icon " viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path d="M9.5 4.5v15"/></svg></button>
   </div>
-  <button class="new-chat" id="new-chat"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New chat</span></button>
+  <button class="new-chat" id="new-chat" title="New chat"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg><span>New chat</span></button>
+  <button class="side-item rail-only" id="rail-chats" title="Chats" aria-label="Show chats"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
   <div class="side-label">Chats</div>
   <nav class="chat-list" id="chat-list" aria-label="Your chats"></nav>
+  <button class="side-item side-foot" id="side-settings" title="Settings"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
 </aside>
 <div class="side-scrim" id="side-scrim"></div>
 <div class="app">
