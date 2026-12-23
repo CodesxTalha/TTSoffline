@@ -584,7 +584,7 @@ function updateChips() {
   $("hero-logo").replaceChildren(brandEl(56));
   $("top-logo").replaceChildren(brandEl(30));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
-  $("input").placeholder = !m ? "Download a model to start" : state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Downloading model…" : state.status.kind === "loading" ? "Starting engine…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
+  $("input").placeholder = !m ? "Download a model to start" : state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Type something to say…" : state.status.kind === "loading" ? "Type something to say…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
 }
 
 function buildSuggestions() {
@@ -597,9 +597,22 @@ function buildSuggestions() {
 }
 
 /* ───────────────────────── status card ───────────────────────── */
+/** Loading is shown quietly inside the input box (a thin line plus a small note) so typing stays possible. */
+function loadUI(on, text, pct) {
+  $("load-line").hidden = !on;
+  $("load-note").hidden = !on;
+  if (!on) return;
+  $("load-line").classList.toggle("ind", pct == null);
+  $("load-line").firstElementChild.style.width = pct == null ? "" : `${pct}%`;
+  $("load-text").textContent = text;
+}
+
 function renderStatus() {
   const card = $("status-card");
   const s = state.status, m = model();
+  const quiet = m && (s.kind === "loading" || s.kind === "downloading");
+  loadUI(quiet, s.kind === "downloading" ? `Downloading ${m?.short} · ${Math.floor(s.pct || 0)}%` : `Starting ${m?.short}…`, s.kind === "downloading" && s.total ? s.pct || 0 : null);
+  if (quiet) { card.hidden = true; card.innerHTML = ""; return; }
   if (s.kind === "ready") { card.hidden = true; card.innerHTML = ""; return; }
   card.hidden = false;
   card.innerHTML = "";
@@ -701,7 +714,7 @@ async function loadCurrent() {
   inflight.set(id);
   try {
     const voices = await eng.load(
-      (message) => { if (token === state.loadToken && state.status.kind === "loading") { state.status.message = message; const s = $("status-card").querySelector(".s"); if (s) s.textContent = message; } },
+      (message) => { if (token === state.loadToken && state.status.kind === "loading") { state.status.message = message; $("load-text").textContent = message.length > 40 ? `Starting ${model().short}…` : message; } },
       (p) => { if (token === state.loadToken) { state.status = { kind: "downloading", ...p }; patchProgress(p); } });
     if (token !== state.loadToken || id !== state.modelId) return;
     state.voices = voices.length ? voices : m.voiceList ? m.voiceList([]) : [];
