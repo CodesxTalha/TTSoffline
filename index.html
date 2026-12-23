@@ -401,6 +401,7 @@
   .pc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
   .pc-size { font-size: 12.5px; color: var(--faint); font-family: var(--mono); }
   .pc-foot .btn { height: 40px; padding: 0 20px; border-radius: 20px; font-size: 14px; }
+  .hero-cta { align-self: flex-start; margin-top: 18px; height: 46px; padding: 0 26px; border-radius: 23px; font-size: 15px; }
   .welcome-skip { align-self: flex-start; margin-top: 12px; padding: 8px 14px; margin-left: -14px; border-radius: 18px; font-size: 13.5px; color: var(--faint); opacity: .8; transition: opacity .15s, color .15s; }
   .welcome-skip:hover { opacity: 1; color: var(--text); }
   body.welcoming .dock, body.welcoming #model-btn, body.welcoming .sidebar, body.welcoming #side-btn, body.welcoming #settings-btn, body.welcoming #storage-btn, body.welcoming .side-scrim { display: none !important; }
@@ -409,6 +410,7 @@
     color: var(--text); width: fit-content; }
   .hero h2 { font-size: clamp(34px, 6.4vw, 54px); font-weight: 500; letter-spacing: -.03em; line-height: 1.1; color: var(--faint); }
   .hero p { color: var(--muted); margin-top: 10px; max-width: 540px; font-size: 16.5px; line-height: 1.5; }
+  .suggest[hidden], .hero-cta[hidden] { display: none !important; }
   .suggest { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
   .suggest button {
     background: var(--surface); padding: 12px 16px; border-radius: 16px; font-size: 14px; text-align: left; max-width: 300px;
@@ -651,9 +653,10 @@
       <section class="hero" id="hero">
         <div id="hero-logo"></div>
         <h1 id="hero-hi">Hello there</h1>
-        <h2>What should I say?</h2>
+        <h2 id="hero-h2">What should I say?</h2>
         <p id="hero-sub">Type anything below and hear it spoken. Everything runs privately on your device.</p>
         <div class="suggest" id="suggest"></div>
+        <button class="btn hero-cta" id="hero-cta" hidden>Choose a model</button>
       </section>
     </div>
   </main>

@@ -1100,7 +1100,15 @@ function setHero() {
   $("hero").hidden = state.items.size > 0 || welcome;
   $("welcome").hidden = !welcome;
   if (welcome) renderWelcome();
+  // No model (and the shelf skipped): don't pretend we can speak yet. Point at the one thing to do.
+  const none = !model();
+  if (none) $("hero-hi").textContent = "No voice yet"; else setGreeting();
+  $("hero-h2").textContent = none ? "Let's add one." : "What should I say?";
+  $("hero-sub").textContent = none ? "Download a model to turn text into speech. It runs and stays on your device." : "Type anything below and hear it spoken. Everything runs privately on your device.";
+  $("suggest").hidden = none;
+  $("hero-cta").hidden = !none;
 }
+$("hero-cta").onclick = () => setMenu("models");
 
 /** First visit (no model on the device yet): a short, self-scrolling shelf of models to pick from. The normal home screen takes over once one is ready. */
 const STARTERS = ["tiny-voca", "kitten-nano", "kokoro", "phonon", "kitten-mini"];
