@@ -181,7 +181,18 @@ class RPC {
 let phonemizerPromise = null;
 function getPhonemizer() {
   if (!phonemizerPromise) {
-    phonemizerPromise = import(/* @vite-ignore */ PHONEMIZER_URL).then((m) => m.phonemize);
+    // Kept in our own cache and imported from a blob URL (the file is self-contained), so it never depends on the service worker.
+    phonemizerPromise = (async () => {
+      const cache = await caches.open("vs-runtime");
+      let res = await cache.match(PHONEMIZER_URL);
+      if (!res) {
+        try { res = await fetch(PHONEMIZER_URL, { mode: "cors", credentials: "omit" }); } catch { res = null; }
+        if (!res || !res.ok) throw new Error("This voice needs an internet connection once more to finish setting up. After that it works offline.");
+        await cache.put(PHONEMIZER_URL, res.clone()).catch(() => {});
+      }
+      const url = URL.createObjectURL(new Blob([await res.text()], { type: "text/javascript" }));
+      return (await import(/* @vite-ignore */ url)).phonemize;
+    })();
     phonemizerPromise.catch(() => { phonemizerPromise = null; });
   }
   return phonemizerPromise;

@@ -9,7 +9,7 @@ const CORE = ["./", "index.html", "js/app.js", "js/engines.js", "js/inflect-fron
   "assets/logos/tiny-voca.svg", "assets/logos/inflect.svg"];
 const CDN = ["cdn.jsdelivr.net", "fonts.googleapis.com", "fonts.gstatic.com"];
 // The engines keep these big runtimes in their own cache (vs-runtime), so the shell must not hold a second copy.
-const RUNTIME = /\/npm\/onnxruntime-web@|\/pyodide\//;
+const RUNTIME = /\/npm\/onnxruntime-web@|\/pyodide\/|\/npm\/phonemizer@/;
 const PROTECTED = ["/js/vendor/", "/js/workers/"]; // loaded lazily, so never pruned just for being unused this visit
 
 self.addEventListener("install", (e) => {

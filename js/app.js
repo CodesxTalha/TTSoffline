@@ -1532,7 +1532,17 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
     if (document.readyState === "complete") setTimeout(sendPrune, 3000);
     else addEventListener("load", () => setTimeout(sendPrune, 3000));
   }).catch(() => {});
-  if (!navigator.onLine) setTimeout(() => toast("You're offline: showing the saved copy. Downloaded models still work."), 600);
-  addEventListener("offline", () => toast("You're offline. Downloaded models still work."));
-  addEventListener("online", () => toast("Back online."));
 }
+
+/* Connection state as a quiet icon in the top bar (Wi-Fi with a tick, or with a cross), instead of pop-ups. */
+const NET_ON = "M2.01 9.51A12 12 0 0 1 18.99 9.51M4.84 12.34A8 8 0 0 1 16.16 12.34M7.67 15.17A4 4 0 0 1 13.33 15.17M10.5 18h.01M15.6 17.4l2.1 2.1 4.3-4.3";
+const NET_OFF = "M2.01 9.51A12 12 0 0 1 18.99 9.51M4.84 12.34A8 8 0 0 1 16.16 12.34M7.67 15.17A4 4 0 0 1 13.33 15.17M10.5 18h.01M17.1 15.4l4 4M21.1 15.4l-4 4";
+function paintNet() {
+  const on = navigator.onLine, label = on ? "Connected to the internet" : "No internet connection. Downloaded models still work.";
+  $("net-path").setAttribute("d", on ? NET_ON : NET_OFF);
+  $("net").title = label;
+  $("net").setAttribute("aria-label", label);
+}
+addEventListener("online", paintNet);
+addEventListener("offline", paintNet);
+paintNet();
