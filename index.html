@@ -92,7 +92,34 @@
     display: flex; align-items: center; height: 44px; padding: 0 16px 0 18px; border-radius: 22px;
     transition: background .15s; max-width: calc(100vw - 170px); text-align: left;
   }
-  .top-logo { display: flex; align-items: center; justify-content: center; width: 32px; height: 44px; flex-shrink: 0; margin: 0 2px 0 4px; }
+  .shell { display: flex; height: 100dvh; --side-w: 0px; }
+  .shell.side-open { --side-w: 280px; }
+  .shell > .app { flex: 1; min-width: 0; }
+  .sidebar {
+    width: 280px; flex-shrink: 0; background: var(--surface); display: flex; flex-direction: column; overflow: hidden;
+    padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); margin-left: -280px; transition: margin-left .22s ease;
+  }
+  .shell.side-open .sidebar { margin-left: 0; }
+  .side-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding-left: 8px; }
+  .side-brand { display: flex; align-items: center; gap: 10px; }
+  .side-name { font-weight: 600; font-size: 19px; letter-spacing: -.02em; }
+  #side-close { display: none; }
+  .new-chat { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--surface-3); font-weight: 500; font-size: 14.5px; margin: 14px 0 18px; transition: filter .15s; }
+  .new-chat:hover { filter: brightness(1.1); }
+  .side-label { font-size: 12px; font-weight: 500; color: var(--muted); padding: 0 12px 6px; letter-spacing: .02em; }
+  .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -4px; padding: 0 4px; }
+  .chat-row { display: flex; align-items: center; gap: 4px; height: 42px; padding: 0 4px 0 12px; border-radius: 14px; cursor: pointer; font-size: 14px; flex-shrink: 0; text-align: left; width: 100%; }
+  .chat-row:hover { background: var(--hover); }
+  .chat-row.active { background: var(--surface-3); }
+  .chat-row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-row .del { min-width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--muted); opacity: 0; transition: opacity .12s; flex-shrink: 0; }
+  .chat-row .del .icon { width: 17px; height: 17px; }
+  .chat-row:hover .del, .chat-row.active .del, .chat-row:focus-within .del { opacity: 1; }
+  @media (hover: none) { .chat-row .del { opacity: .8; } }
+  .chat-row .del:hover { color: var(--danger); }
+  .chat-row .del.confirm { opacity: 1; background: var(--danger); color: var(--bg); padding: 0 12px; font-size: 12.5px; font-weight: 500; }
+  .chat-empty { padding: 8px 12px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .side-scrim { display: none; }
   .model-pill .pp-stack { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; line-height: 1.15; }
   .model-pill .pp-sub { display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 17px; letter-spacing: -.01em; color: var(--text); min-width: 0; }
   .model-pill .pp-sub #pill-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -128,7 +155,7 @@
     overscroll-behavior: contain;
   }
   .menu.open { opacity: 1; visibility: visible; transform: none; }
-  #model-menu { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); left: 12px; width: min(400px, calc(100vw - 24px)); padding: 8px; }
+  #model-menu { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); left: calc(var(--side-w) + 12px); width: min(400px, calc(100vw - var(--side-w) - 24px)); padding: 8px; }
   #settings-sheet, #storage-sheet { top: calc(var(--topbar) - 4px + env(safe-area-inset-top)); right: 12px; width: min(380px, calc(100vw - 24px)); transform-origin: top right; padding: 6px 6px 10px; }
   .ring-btn svg circle { fill: none; stroke-width: 2.6; }
   .ring-btn .ar { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -419,6 +446,12 @@
 
   /* ── mobile ── */
   @media (max-width: 720px) {
+    .sidebar { position: fixed; z-index: 70; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); margin-left: 0; transform: translateX(-100%); transition: transform .24s ease; }
+    .shell.side-open .sidebar { transform: none; }
+    .shell.side-open { --side-w: 0px; }
+    .side-scrim { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(0,0,0,.45); opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+    .shell.side-open .side-scrim { opacity: 1; visibility: visible; }
+    #side-close { display: grid; }
     .thread { padding: 4px 14px 16px; }
     .dock { padding: 0 10px calc(8px + env(safe-area-inset-bottom)); }
     .fine .long { display: none; }
@@ -436,10 +469,21 @@
 </style>
 </head>
 <body>
+<div class="shell" id="shell">
+<aside class="sidebar" id="sidebar" aria-label="Chats" inert>
+  <div class="side-head">
+    <span class="side-brand"><span id="side-logo" aria-hidden="true"></span><span class="side-name">Ecco</span></span>
+    <button class="icon-btn" id="side-close" aria-label="Close menu" title="Close menu"><svg class="icon" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+  </div>
+  <button class="new-chat" id="new-chat"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>New chat</span></button>
+  <div class="side-label">Chats</div>
+  <nav class="chat-list" id="chat-list" aria-label="Your chats"></nav>
+</aside>
+<div class="side-scrim" id="side-scrim"></div>
 <div class="app">
 
   <header class="topbar">
-    <span class="top-logo" id="top-logo" aria-hidden="true"></span>
+    <button class="icon-btn" id="side-btn" aria-label="Menu" aria-expanded="false" title="Chats"><svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <button class="model-pill" id="model-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-menu" title="Choose a model">
       <span class="pp-stack">
         <span class="pp-sub"><span id="pill-name">Kitten Nano</span><svg class="icon chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
@@ -495,6 +539,7 @@
   <div class="menu" id="dl-pop" role="dialog" aria-label="Download progress"></div>
   <div class="menu" id="storage-sheet" role="dialog" aria-label="Storage"></div>
   <div class="toast" id="toast" role="status"></div>
+</div>
 </div>
 
 <div id="boot-error" role="alert">

@@ -95,6 +95,8 @@ const state = {
   abort: null,
   loadToken: 0,
   history: [],
+  chats: [],                    // {id, title, created, updated}
+  chatId: null,                 // null = a new chat that is saved on its first clip
   items: new Map(),             // id -> {userEl, aiEl}
 };
 const engine = () => state.engines.get(state.modelId);
@@ -149,7 +151,7 @@ $("model-btn").onclick = () => setMenu(openMenu === "models" ? null : "models");
 $("settings-btn").onclick = () => setMenu(openMenu === "settings" ? null : "settings");
 $("voice-chip").onclick = () => setMenu(state.voices.length > 1 ? (openMenu === "voice" ? null : "voice") : "settings");
 $("scrim").onclick = () => setMenu(null);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openMenu) setMenu(null); });
+document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if (openMenu) setMenu(null); else if (mobileNav.matches && $("shell").classList.contains("side-open")) setSide(false, { save: false }); });
 
 /* ───────────────────────── download queue ───────────────────────── */
 /* Models download one after another. Tapping Download on several models just queues them. */
@@ -582,7 +584,7 @@ function updateChips() {
   renderVoiceChip();
 
   $("hero-logo").replaceChildren(brandEl(56));
-  $("top-logo").replaceChildren(brandEl(30));
+  $("side-logo").replaceChildren(brandEl(26));
   $("send").disabled = !(state.status.kind === "ready" && !state.busy && !storage.locked && $("input").value.trim());
   $("input").placeholder = !m ? "Download a model to start" : state.status.kind === "ready" ? "Type something to say…" : isDownloading() ? "Type something to say…" : state.status.kind === "loading" ? "Type something to say…" : state.status.kind === "paused" ? `Tap Start to load ${m.short}` : `Download ${m.short} to start`;
 }
@@ -908,15 +910,22 @@ function buildPlayer(url, peaks, duration) {
 /* ───────────────────────── history (IndexedDB) ───────────────────────── */
 let dbp;
 const db = () => (dbp = dbp || new Promise((res, rej) => {
-  const r = indexedDB.open("voice_studio_history_db", 1);
-  r.onupgradeneeded = () => r.result.createObjectStore("history", { keyPath: "id" });
+  const r = indexedDB.open("voice_studio_history_db", 2);
+  r.onupgradeneeded = () => {
+    const d = r.result;
+    if (!d.objectStoreNames.contains("history")) d.createObjectStore("history", { keyPath: "id" });
+    if (!d.objectStoreNames.contains("chats")) d.createObjectStore("chats", { keyPath: "id" });
+  };
   r.onsuccess = () => res(r.result);
   r.onerror = () => rej(r.error);
 }));
-const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("history", mode); const out = fn(t.objectStore("history")); t.oncomplete = () => res(out?.result); t.onerror = () => rej(t.error); }); };
+const tx = async (mode, fn, store = "history") => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(store, mode); const out = fn(t.objectStore(store)); t.oncomplete = () => res(out?.result); t.onerror = () => rej(t.error); }); };
 const dbPut = (item) => tx("readwrite", (s) => s.put(item)).catch((e) => console.warn("history save failed", e));
 const dbDel = (id) => tx("readwrite", (s) => s.delete(id)).catch(() => {});
 const dbClear = () => tx("readwrite", (s) => s.clear()).catch(() => {});
+const chatPut = (c) => tx("readwrite", (s) => s.put(c), "chats").catch(() => {});
+const chatDel = (id) => tx("readwrite", (s) => s.delete(id), "chats").catch(() => {});
+const chatAll = () => tx("readonly", (s) => s.getAll(), "chats").then((r) => r || []).catch(() => []);
 const dbAll = () => tx("readonly", (s) => s.getAll()).then((r) => r || []).catch(() => []);
 const KEEP_AUDIO = 8;
 
@@ -992,6 +1001,84 @@ function pruneOld() {
   });
 }
 
+/* ───────────────────────── chats + sidebar ───────────────────────── */
+const mobileNav = matchMedia("(max-width: 720px)");
+function setSide(open, { save = true } = {}) {
+  $("shell").classList.toggle("side-open", open);
+  $("sidebar").inert = !open;
+  $("side-btn").setAttribute("aria-expanded", open);
+  if (save && !mobileNav.matches) store.set("side", open);
+}
+const closeSideOnPhone = () => { if (mobileNav.matches) setSide(false, { save: false }); };
+const initSide = () => {
+  const sb = $("sidebar");
+  sb.style.transition = "none";   // no slide animation on first paint
+  setSide(mobileNav.matches ? false : store.get("side", true), { save: false });
+  requestAnimationFrame(() => requestAnimationFrame(() => { sb.style.transition = ""; }));
+};
+mobileNav.addEventListener("change", initSide);
+$("side-btn").onclick = () => setSide(!$("shell").classList.contains("side-open"));
+$("side-close").onclick = () => setSide(false, { save: false });
+$("side-scrim").onclick = () => setSide(false, { save: false });
+
+const chatItems = () => state.history.filter((i) => i.chatId === state.chatId).sort((a, b) => a.timestamp - b.timestamp);
+
+function renderThread() {
+  for (const it of state.items.values()) it.aiEl?.player?.audio.pause();
+  inner().querySelectorAll(".msg-user, .msg-ai").forEach((e) => e.remove());
+  state.items.clear();
+  if (state.chatId) {
+    for (const it of chatItems()) {
+      const userEl = userBubble(it.text), aiEl = resultBubble(it);
+      inner().append(userEl, aiEl);
+      state.items.set(it.id, { userEl, aiEl });
+    }
+  }
+  setHero();
+  $("thread").scrollTop = 0;
+  if (state.items.size) scrollDown();
+}
+
+function renderSidebar() {
+  const list = $("chat-list");
+  list.replaceChildren();
+  const chats = [...state.chats].sort((a, b) => b.updated - a.updated);
+  if (!chats.length) { list.append(h("div", { class: "chat-empty" }, "Your chats will show up here. Each one keeps its own clips.")); return; }
+  for (const c of chats) {
+    const del = h("button", { class: "del", title: "Delete chat", "aria-label": `Delete chat: ${c.title}` });
+    del.innerHTML = ICONS.trash;
+    del.onclick = (e) => { e.stopPropagation(); confirmTap(del, "Delete?", () => deleteChat(c.id)); };
+    list.append(h("div", { class: "chat-row" + (c.id === state.chatId ? " active" : ""), role: "button", tabindex: "0", "aria-current": c.id === state.chatId ? "true" : null,
+      onclick: () => openChat(c.id), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openChat(c.id); } } },
+      h("span", { class: "t" }, c.title), del));
+  }
+}
+
+function openChat(id) {
+  if (state.busy) return toast("Please wait for the current speech to finish.");
+  if (id !== state.chatId) { state.chatId = id; store.set("chat", id); renderThread(); renderSidebar(); }
+  closeSideOnPhone();
+}
+
+function newChat() {
+  if (state.busy) return toast("Please wait for the current speech to finish.");
+  if (state.chatId !== null) { state.chatId = null; store.set("chat", null); renderThread(); renderSidebar(); }
+  closeSideOnPhone();
+  if (!mobileNav.matches) $("input").focus();
+}
+$("new-chat").onclick = newChat;
+
+async function deleteChat(id) {
+  if (state.busy && id === state.chatId) return toast("Please wait for the current speech to finish.");
+  const gone = state.history.filter((i) => i.chatId === id);
+  state.history = state.history.filter((i) => i.chatId !== id);
+  state.chats = state.chats.filter((c) => c.id !== id);
+  if (id === state.chatId) { state.chatId = null; store.set("chat", null); renderThread(); }
+  renderSidebar();
+  await Promise.all([chatDel(id), ...gone.map((i) => dbDel(i.id))]);
+  refreshStorage();
+}
+
 /* ───────────────────────── synthesis ───────────────────────── */
 async function synthesize(rawText) {
   const text = (rawText ?? $("input").value).trim();
@@ -1000,6 +1087,10 @@ async function synthesize(rawText) {
   await refreshStorage();
   if (storage.locked) return toast("Storage is full. Free some space (tap the ring at the top) to keep generating.", 5000);
   const m = model(), eng = engine();
+  // A brand-new chat only exists once its first clip succeeds, so failed attempts leave no empty chats behind.
+  let chat = state.chats.find((c) => c.id === state.chatId);
+  const fresh = !chat;
+  if (fresh) chat = { id: Date.now().toString(36), title: text.length > 38 ? `${text.slice(0, 38).trim()}…` : text, created: Date.now(), updated: Date.now() };
   state.busy = true;
   inflight.set(m.id);
   updateChips();
@@ -1027,7 +1118,7 @@ async function synthesize(rawText) {
     const id = Date.now().toString();
     const voiceName = state.voices.find((v) => v.id === state.voice)?.name || "";
     const item = {
-      id, text, modelId: m.id, modelName: m.short, voice: voiceName, speed: state.speed.toFixed(2), timestamp: Date.now(),
+      id, chatId: chat.id, text, modelId: m.id, modelName: m.short, voice: voiceName, speed: state.speed.toFixed(2), timestamp: Date.now(),
       audioBlob: encodeWav(samples, sampleRate), peaks: peaksFromFloat(samples), duration: samples.length / sampleRate,
       genMs: Math.round(performance.now() - t0), sampleRate,
     };
@@ -1036,6 +1127,10 @@ async function synthesize(rawText) {
     pending.replaceWith(bubble);
     state.items.set(id, { userEl, aiEl: bubble });
     state.history.push(item);
+    chat.updated = Date.now();
+    if (fresh) { state.chats.push(chat); state.chatId = chat.id; store.set("chat", chat.id); }
+    renderSidebar();
+    chatPut(chat);
     await dbPut(item);
     pruneOld();
     scrollDown();
@@ -1103,14 +1198,20 @@ async function boot() {
 
   const hist = (await dbAll()).sort((a, b) => a.timestamp - b.timestamp);
   state.history = hist;
-  for (const it of hist) {
-    delete it.peaks;   // recompute from the stored audio so older clips use the current bar scaling
-    const userEl = userBubble(it.text), aiEl = resultBubble(it);
-    inner().append(userEl, aiEl);
-    state.items.set(it.id, { userEl, aiEl });
+  state.chats = await chatAll();
+  // Clips saved before chats existed move into one chat so nothing is lost.
+  const orphans = hist.filter((it) => !it.chatId || !state.chats.some((c) => c.id === it.chatId));
+  if (orphans.length) {
+    const legacy = { id: "earlier", title: "Earlier clips", created: orphans[0].timestamp, updated: orphans[orphans.length - 1].timestamp };
+    if (!state.chats.some((c) => c.id === legacy.id)) { state.chats.push(legacy); chatPut(legacy); }
+    for (const it of orphans) { it.chatId = legacy.id; dbPut(it); }
   }
-  setHero();
-  if (hist.length) scrollDown();
+  for (const it of hist) delete it.peaks;   // recompute from the stored audio so older clips use the current bar scaling
+  const lastChat = store.get("chat", null);
+  state.chatId = state.chats.some((c) => c.id === lastChat) ? lastChat : null;
+  initSide();
+  renderSidebar();
+  renderThread();
   autosize();
   refreshStorage();
 }

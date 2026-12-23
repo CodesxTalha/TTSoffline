@@ -7,7 +7,7 @@ on your own device, even offline. Nothing you type is ever uploaded.
 
 ## Features
 
-- **Chat-style interface.** Type a line, get a playable clip with an animated waveform. Clips are kept on the device.
+- **Chat-style interface with a sidebar.** Type a line, get a playable clip with an animated waveform. Start new chats, switch between them and delete them from the sidebar, which is a drawer on phones. Clips are kept on the device.
 - **Eight on-device voice models** in one picker, from 16 MB to 107 MB on phones. Related models are grouped (Kitten Nano, Micro and Mini).
 - **Download queue.** Tap download on several models and they fetch one after another, with a progress ring at the top. Tap it for size, speed and time left.
 - **Per-model controls.** Speed, language and quality sliders appear only where a model supports them. Voices are chosen right on the chat bar.
