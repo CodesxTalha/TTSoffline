@@ -138,7 +138,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) appl
 applyTheme();
 
 /* ───────────────────────── popovers ───────────────────────── */
-let openMenu = null;
+let openMenu = null, scrimLook = "";
 function setMenu(name, anchor = null) {
   openMenu = name;
   const dlOpen = name === "dl", models = name === "models", settings = name === "settings", voiceOpen = name === "voice", storageOpen = name === "storage";
@@ -152,8 +152,8 @@ function setMenu(name, anchor = null) {
   $("storage-btn").setAttribute("aria-expanded", storageOpen);
   $("model-btn").setAttribute("aria-expanded", models);
   $("settings-btn").setAttribute("aria-expanded", settings);
-  $("scrim").hidden = !name;
-  $("scrim").className = "scrim" + (settings ? " blur" : storageOpen ? " dim-mobile" : "");
+  if (name) scrimLook = settings ? " blur" : storageOpen ? " dim-mobile" : "";
+  $("scrim").className = "scrim" + scrimLook + (name ? " on" : "");   // fades in and out (keeps its look while fading out)
   if (models) { openFamily = null; renderModelMenu(); }
   if (settings) renderSettings();
   if (storageOpen) { renderStorage(); refreshStorage(); calcShell(); }
@@ -1092,27 +1092,38 @@ const KEEP_AUDIO = 8;
 
 /* ───────────────────────── thread rendering ───────────────────────── */
 const inner = () => $("thread-inner");
-/* Phones: the app is a fixed screen; a tall invisible page scrolls underneath so Safari can collapse its toolbar,
-   and that scroll is copied onto the conversation pane. */
+/* Phones: the app is a fixed screen and the conversation scrolls natively (smooth, no lag). Behind it sits an invisible tall page that
+   we creep down by itself, slowly and only downwards, so Safari sees page scrolling and keeps its toolbar small without any user action. */
 const proxyOn = matchMedia("(max-width: 720px) and (pointer: coarse)").matches || location.search.includes("pxy");
-function updateProxy() {
-  if (!proxyOn) return;
-  const t = $("thread");
-  $("scroll-proxy").style.height = `${Math.max(0, t.scrollHeight - t.clientHeight) + document.documentElement.clientHeight}px`;
-  t.scrollTop = scrollY;
+function creepTo(target, ms) {
+  const from = scrollY, dist = target - from;
+  if (dist <= 0) return;
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms);
+    scrollTo({ top: from + dist * (k * (2 - k)), behavior: "instant" });   // eases out: slow and gentle
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 if (proxyOn) {
   document.documentElement.classList.add("proxy-scroll");
-  document.body.append($("scroll-proxy"));   // must sit outside the fixed app so it gives the page its height
-  addEventListener("scroll", () => { $("thread").scrollTop = scrollY; }, { passive: true });
-  addEventListener("resize", updateProxy);
-  new ResizeObserver(updateProxy).observe($("thread-inner"));
-  updateProxy();
+  document.body.append($("scroll-proxy"));   // sits outside the fixed app so it gives the page its height
+  $("scroll-proxy").style.height = `${document.documentElement.clientHeight + 4000}px`;
+  // on load: a slow, tiny drift so the bar shrinks by itself
+  setTimeout(() => creepTo(40, 1800), 700);
+  // while the user scrolls the conversation, the hidden page keeps drifting down a little (never up, so the bar never grows back)
+  let lastTop = 0, queued = false;
+  $("thread").addEventListener("scroll", () => {
+    const top = $("thread").scrollTop, moved = Math.abs(top - lastTop); lastTop = top;
+    if (queued || moved < 1) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; if (scrollY < 3900) scrollTo({ top: scrollY + Math.min(6, moved * 0.2), behavior: "instant" }); });
+  }, { passive: true });
 }
 function scrollDown() {
   requestAnimationFrame(() => {
-    if (proxyOn) { updateProxy(); scrollTo({ top: 1e9 }); }
-    else { const t = $("thread"); t.scrollTo({ top: t.scrollHeight }); }
+    const t = $("thread"); t.scrollTo({ top: t.scrollHeight });
   });
 }
 let welcomeSkipped = false;
@@ -1281,7 +1292,6 @@ function renderThread() {
   }
   setHero();
   $("thread").scrollTop = 0;
-  if (proxyOn) { updateProxy(); scrollTo({ top: 0 }); }
   if (state.items.size) scrollDown();
 }
 

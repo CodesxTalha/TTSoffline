@@ -188,7 +188,8 @@
   @keyframes pulse { 50% { opacity: .35; } }
 
   /* ── menus / sheets ── */
-  .scrim { position: fixed; inset: 0; z-index: 40; background: transparent; }
+  .scrim { position: fixed; inset: 0; z-index: 40; background: transparent; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility .3s; }
+  .scrim.on { opacity: 1; visibility: visible; }
   .scrim.dim { background: rgba(0,0,0,.4); }
   .scrim.soft { background: rgba(0,0,0,.16); }
   .menu {
@@ -532,6 +533,7 @@
   .scrim.blur { background: rgba(0,0,0,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   #settings-sheet { top: 50%; left: 50%; right: auto; width: min(900px, calc(100vw - 32px)); height: min(640px, calc(100dvh - 48px)); max-height: none; padding: 0; overflow: hidden; border-radius: 28px; transform-origin: center; transform: translate(-50%, -48%) scale(.98); }
   #settings-sheet.open { transform: translate(-50%, -50%); }
+  #settings-sheet, #storage-sheet { transition: opacity .3s ease, transform .38s cubic-bezier(.2, .9, .25, 1), visibility .3s; }
   .set-modal { display: flex; height: 100%; }
   .set-nav { width: 230px; flex-shrink: 0; padding: 22px 12px; display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); }
   .set-title { font-size: 18px; font-weight: 600; letter-spacing: -.01em; padding: 2px 14px 16px; }
@@ -574,7 +576,7 @@
   html.proxy-scroll body { height: auto; overflow-x: hidden; overflow-y: auto; }
   html.proxy-scroll .shell { position: fixed; inset: 0; height: auto; }
   html.proxy-scroll .app { height: auto; align-self: stretch; }
-  html.proxy-scroll .thread { overflow: hidden; scroll-behavior: auto; }
+  html.proxy-scroll .thread { overscroll-behavior: contain; }
   html.proxy-scroll #scroll-proxy { width: 1px; pointer-events: none; }
   .menu, .set-body, .chat-list, .ol, .pick-list { overscroll-behavior: contain; }
 
@@ -614,7 +616,7 @@
     .set-row .seg { width: 100%; }
     .field { width: 100%; }
     #storage-sheet::before { content: ""; display: block; width: 36px; height: 4px; border-radius: 2px; background: var(--surface-3); margin: 8px auto 4px; }
-    .scrim.dim-mobile { background: rgba(0,0,0,.45) !important; opacity: 1; mix-blend-mode: normal; }
+    .scrim.dim-mobile { background: rgba(0,0,0,.45) !important; mix-blend-mode: normal; }
     .toast { bottom: calc(150px + env(safe-area-inset-bottom)); }
   }
   @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
@@ -688,7 +690,7 @@
     </div>
   </footer>
 
-  <div class="scrim" id="scrim" hidden></div>
+  <div class="scrim" id="scrim"></div>
 
   <div class="menu" id="model-menu" role="listbox" aria-label="Models"></div>
   <div class="menu" id="settings-sheet" role="dialog" aria-label="Settings"></div>
