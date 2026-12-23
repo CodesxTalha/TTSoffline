@@ -181,6 +181,7 @@ function dlOverall() {
 
 function paintDl({ full = false } = {}) {
   const busy = !!dl.active;
+  paintWelcome();
   const btn = $("dl-btn");
   btn.hidden = !busy;
   if (busy) {
@@ -727,6 +728,7 @@ function updateChips() {
   document.title = m ? `Ecco · ${m.short}` : "Ecco · On-device text to speech";
 
   renderVoiceChip();
+  setHero();
 
   $("hero-logo").replaceChildren(brandEl(56));
   $("side-logo").replaceChildren(brandEl(26));
@@ -1083,7 +1085,35 @@ const KEEP_AUDIO = 8;
 /* ───────────────────────── thread rendering ───────────────────────── */
 const inner = () => $("thread-inner");
 function scrollDown() { const t = $("thread"); requestAnimationFrame(() => t.scrollTo({ top: t.scrollHeight })); }
-function setHero() { $("hero").hidden = state.items.size > 0; }
+function setHero() {
+  const welcome = !model() && !state.items.size;
+  $("hero").hidden = state.items.size > 0 || welcome;
+  $("welcome").hidden = !welcome;
+  if (welcome) renderWelcome();
+}
+
+/** First visit (no model on the device yet): offer one small, quick model to try, then the normal home screen takes over. */
+const STARTER = "kitten-nano";
+function renderWelcome() {
+  const box = $("welcome"), m = getModel(STARTER);
+  if (box.dataset.built) return paintWelcome();
+  box.dataset.built = "1";
+  const logo = h("div", { id: "welcome-logo" });
+  const btn = h("button", { class: "btn", id: "starter-btn", onclick: () => enqueueDownload(STARTER) });
+  box.append(logo, h("h1", {}, "Welcome to Ecco"), h("h2", {}, "Let's get your first voice."),
+    h("p", {}, "Ecco reads text out loud, entirely on your device. Start with one small, quick voice to try it. You can add better ones later."),
+    h("div", { class: "starter" }, logoEl(m, 44),
+      h("div", { class: "txt" }, h("div", { class: "h" }, m.title, h("span", { class: "chip-tag" }, "Recommended")), h("div", { class: "s" }, `${fmtBytes(m.size)} · eight voices · starts instantly, works offline`)), btn),
+    h("button", { class: "welcome-more", onclick: () => setMenu("models") }, "Browse all models"));
+  logo.replaceChildren(brandEl(56));
+  paintWelcome();
+}
+function paintWelcome() {
+  const btn = $("starter-btn"); if (!btn) return;
+  const m = getModel(STARTER), active = dl.active === STARTER, queued = dl.queue.includes(STARTER);
+  btn.disabled = active || queued;
+  btn.textContent = active ? `Downloading ${Math.floor(dl.p.get(STARTER)?.pct || 0)}%` : queued ? "Queued" : `Download ${fmtBytes(m.size)}`;
+}
 
 function userBubble(text) { return h("div", { class: "msg-user" }, text); }
 
