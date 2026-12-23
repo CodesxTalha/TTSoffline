@@ -577,7 +577,7 @@ function updateChips() {
   if (!m) pill.querySelector(".pp-stack").insertAdjacentHTML("beforebegin", ICONS.download.replace('class="icon"', 'class="icon dl-ico"'));
   $("pill-name").textContent = m ? m.short : (dl.active ? "Downloading…" : "Get a voice model");
   pill.title = m ? "Choose a model" : "Download a voice model";
-  document.title = m ? `Pebble · ${m.short}` : "Pebble · On-device text to speech";
+  document.title = m ? `Ecco · ${m.short}` : "Ecco · On-device text to speech";
 
   renderVoiceChip();
 

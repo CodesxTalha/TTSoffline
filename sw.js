@@ -1,4 +1,4 @@
-/* Pebble app-shell cache.
+/* Ecco app-shell cache.
  * Online  -> always fetch fresh from the network and store the new copy over the old one.
  * Offline -> serve the last saved copy, so the page and its scripts still open.
  * Model weights live in their own cache (voice-studio-v2) and are never touched here. */

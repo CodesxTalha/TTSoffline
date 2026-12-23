@@ -1,9 +1,9 @@
-# Pebble
+# Ecco
 
 **Text-to-speech that runs entirely in your browser.** Download a voice model once, then generate speech
 on your own device, even offline. Nothing you type is ever uploaded.
 
-**Live demo:** https://codesxtalha.github.io/TTSoffline/
+**Live demo:** https://codesxtalha.github.io/ecco/
 
 ## Features
 
