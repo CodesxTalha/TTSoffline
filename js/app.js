@@ -1453,8 +1453,10 @@ async function boot() {
   renderThread();
   autosize();
   refreshStorage();
+  document.body.classList.add("ready");
 }
 
+setTimeout(() => document.body.classList.add("ready"), 4000);   // never leave the page blank if boot stalls
 window.addEventListener("unhandledrejection", (e) => console.error("Unhandled:", e.reason));
 boot();
 
