@@ -540,9 +540,17 @@ async function exportAll(btn) {
     const info = { app: "Ecco", exportedAt: new Date().toISOString(), profile: { name: store.get("name", "") || null }, settings: { theme: store.get("theme", "auto"), speed: state.speed }, chats };
     files.unshift({ name: "ecco-data.json", data: enc.encode(JSON.stringify(info, null, 2)) });
     const blob = await makeZip(files);
-    const a = h("a", { href: URL.createObjectURL(blob), download: `ecco-export-${new Date().toISOString().slice(0, 10)}.zip` });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const name = `ecco-export-${new Date().toISOString().slice(0, 10)}.zip`;
+    // Phones: hand the file to the system share sheet ("Save to Files"). A plain download link made iOS Safari re-render the page in forced dark colours afterwards.
+    const file = new File([blob], name, { type: "application/zip" });
+    if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "Ecco export" }); }
+      catch (err) { if (err?.name !== "AbortError") throw err; btn.disabled = false; btn.textContent = label; return; }
+    } else {
+      const a = h("a", { href: URL.createObjectURL(blob), download: name });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    }
     toast(`Exported ${chats.length} chat${chats.length === 1 ? "" : "s"} and ${files.length - 1} audio file${files.length === 2 ? "" : "s"}.`);
   } catch (err) {
     console.error(err);
